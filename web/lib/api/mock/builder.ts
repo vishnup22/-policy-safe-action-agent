@@ -116,10 +116,18 @@ export class ConversationBuilder {
     );
   }
 
-  tool(tool: string, args: Record<string, unknown>, result: Record<string, unknown> | null, latencyMs = 120) {
+  /** `during` appends events the tool itself logs, between the call and its result. */
+  tool(
+    tool: string,
+    args: Record<string, unknown>,
+    result: Record<string, unknown> | null,
+    latencyMs = 120,
+    during?: () => void,
+  ) {
     this.callCount += 1;
     const callId = `call_${this.idPrefix}${String(this.callCount).padStart(2, "0")}`;
     this.push("tool_call", { call_id: callId, tool, args }, { advanceMs: 50 });
+    during?.();
     this.push(
       "tool_result",
       {

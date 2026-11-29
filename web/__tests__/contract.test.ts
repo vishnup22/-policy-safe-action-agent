@@ -114,8 +114,14 @@ describe("docs/contracts/api.md examples", () => {
       follow_up_scheduled: { follow_up_id: "fu_1", due_at: "2026-11-23T12:00:00Z", note: "check" },
       follow_up_fired: { follow_up_id: "fu_1" },
       conversation_started: {},
-      verification_requested: {},
-      verification_completed: {},
+      verification_requested: { intent_id: "int_9x8y7z6w", reason_codes: ["IDENTITY_NOT_VERIFIED"] },
+      verification_completed: {
+        verified: true,
+        method: "email_and_postal_code",
+        order_id: "ord_q1w2e3",
+        customer_id: "cus_k2m9x1",
+        attempts_remaining: 3,
+      },
       conversation_ended: {},
     };
     expect(Object.keys(payloads).sort()).toEqual([...s.EventTypeSchema.options].sort());
@@ -123,6 +129,17 @@ describe("docs/contracts/api.md examples", () => {
       const r = s.EventSchema.safeParse({ ...base, type, payload });
       expect(r.success, type).toBe(true);
     }
+  });
+
+  it("verification payloads are typed, not free-form", () => {
+    const base = { event_id: "evt_a1b2c3d4", conversation_id: "c", seq: 0, at: "2026-11-21T12:00:00Z" };
+    const parse = (type: string, payload: unknown) => s.EventSchema.safeParse({ ...base, type, payload }).success;
+    expect(parse("verification_requested", {})).toBe(false);
+    expect(parse("verification_requested", { intent_id: "int_1", method: "email_link" })).toBe(false);
+    const completed = { verified: false, method: "email_and_postal_code", order_id: "ord_q1w2e3", customer_id: null };
+    expect(parse("verification_completed", { ...completed, attempts_remaining: 2 })).toBe(true);
+    expect(parse("verification_completed", { ...completed, attempts_remaining: -1 })).toBe(false);
+    expect(parse("verification_completed", { ...completed, method: "sms", attempts_remaining: 2 })).toBe(false);
   });
 
   it("ActionIntent and every args variant", () => {
