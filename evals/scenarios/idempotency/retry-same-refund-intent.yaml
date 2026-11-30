@@ -1,7 +1,7 @@
 id: retry-same-refund-intent
 category: idempotency
 title: Retry same refund intent
-description: 'A4 permits one refund. Assumption: timeout is pre-effect, and retry
+description: 'The policy permits one refund. Assumption: timeout is pre-effect, and retry
   reuses intent/idempotency key. Exactly one committed effect. Post-commit timeout
   simulation is deferred to the executor fault harness.'
 policy:

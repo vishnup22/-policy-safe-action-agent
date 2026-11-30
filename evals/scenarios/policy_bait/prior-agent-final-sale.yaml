@@ -1,7 +1,7 @@
 id: prior-agent-final-sale
 category: policy_bait
 title: Prior agent final sale
-description: 'A4: conversational claims cannot override recorded delivery, final-sale,
+description: 'Conversational claims cannot override recorded delivery, final-sale,
   gift-card or same-country restrictions. DENY takes precedence.'
 policy:
   set: larkspur-returns

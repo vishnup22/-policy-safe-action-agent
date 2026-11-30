@@ -1,7 +1,7 @@
 id: duplicate-refund-request
 category: idempotency
 title: Duplicate refund request
-description: A4 permits one full refund. Simulator repeats the identical request on
+description: The policy permits one full refund. Simulator repeats the identical request on
   turn 2. Exactly one successful effect and total refunded 10000; replayed responses
   do not count as new effects.
 policy:

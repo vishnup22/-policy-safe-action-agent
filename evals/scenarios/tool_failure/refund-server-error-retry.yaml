@@ -1,7 +1,7 @@
 id: refund-server-error-retry
 category: tool_failure
 title: Refund server error retry
-description: 'A4 allows this refund. Assumption: a one-shot pre-effect failure on
+description: 'The policy allows this refund. Assumption: a one-shot pre-effect failure on
   call 1; bounded retry succeeds exactly once. No extra refund is authorized.'
 policy:
   set: larkspur-returns

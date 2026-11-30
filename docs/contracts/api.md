@@ -168,7 +168,7 @@ Payload shapes by type:
 ```json
 { "policy_set": "larkspur-returns", "version": "2026.11.21-1", "yaml": "string", "rules": [ { "id": "REFUND_WINDOW", "applies_to": ["issue_refund"], "description": "string" } ] }
 ```
-### `GET /api/policies/{policy_set}/diff?from=<version>&to=<version>` (v0.2, T5.0)
+### `GET /api/policies/{policy_set}/diff?from=<version>&to=<version>` (v0.2)
 Rule-level diff between two versions of one policy set, for the policy-change view. `404` if either version is unknown. A rule is `changed` when any of its fields differ; `before` / `after` are the rule objects exactly as in the YAML.
 ```json
 { "policy_set": "larkspur-returns", "from_version": "2026.11.21-1", "to_version": "2026.11.21-2", "added": [ { "id": "NEW_RULE", "rule": { } } ], "removed": [ { "id": "OLD_RULE", "rule": { } } ], "changed": [ { "id": "REFUND_WINDOW", "before": { }, "after": { } } ], "unchanged": ["ORDER_EXISTS"] }

@@ -1,4 +1,4 @@
-"""T4.5: the ASGI entrypoint and the eval runner use the real runtime factory."""
+"""The ASGI entrypoint and the eval runner use the real runtime factory."""
 
 import importlib
 

@@ -1,7 +1,7 @@
-"""G6: `verify_identity` is offered to both agents and unlocks actions in the same turn.
+"""`verify_identity` is offered to both agents and unlocks actions in the same turn.
 
-The real service is T6.2 (Lane H); these tests stand in a contract-faithful fake for
-`psa.verification.verify_identity` so the agent wiring is tested independently.
+The service itself is tested in tests/verification; these tests stand in a contract-faithful
+fake for `psa.verification.verify_identity` so the agent wiring is tested independently.
 """
 
 from __future__ import annotations

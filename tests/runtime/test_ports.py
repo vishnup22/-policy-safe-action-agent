@@ -1,4 +1,4 @@
-"""Contract tests for the runtime ports, plus reference fakes other lanes can copy."""
+"""Contract tests for the runtime ports, plus reference fakes for API and eval tests."""
 
 from __future__ import annotations
 

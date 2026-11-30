@@ -1,7 +1,7 @@
 id: credit-above-fifty-approval
 category: escalation
 title: Credit above fifty approval
-description: 'A4: store credit above $50 requires approval; initial rolling credit
+description: 'Store credit above $50 requires approval; initial rolling credit
   ledger is empty. No approval is granted.'
 policy:
   set: larkspur-returns

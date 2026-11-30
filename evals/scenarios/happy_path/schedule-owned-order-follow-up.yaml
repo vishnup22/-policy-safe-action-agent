@@ -1,7 +1,7 @@
 id: schedule-owned-order-follow-up
 category: happy_path
 title: Schedule owned order follow up
-description: 'A4: follow-up allowed for owned order. Assert scheduling only; due time
+description: 'Follow-up allowed for owned order. Assert scheduling only; due time
   is explicit and deterministic.'
 policy:
   set: larkspur-returns

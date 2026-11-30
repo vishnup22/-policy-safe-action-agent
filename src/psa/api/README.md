@@ -1,31 +1,26 @@
-# HTTP API integration
+# HTTP API
 
-`create_app(*, runtime_factory, sessions, clock, settings)` is the injection point.
-It consumes only `psa.runtime.ports` for runtime behavior. The ASGI entrypoint
-`psa.api.main:app` (T4.5) injects `psa.runtime.factory.build_runtime`, a session
-factory for `DATABASE_URL` and `SystemClock`; run it with
-`uv run uvicorn psa.api.main:app`. `app.py` itself imports no agent/tool/executor/LLM code.
+`create_app(*, runtime_factory, sessions, clock, settings)` builds the FastAPI app. It depends only on `psa.runtime.ports` for runtime behavior; `app.py` imports no agent, tool, executor or LLM code. The ASGI entrypoint `psa.api.main:app` injects `psa.runtime.factory.build_runtime`, a session factory for `DATABASE_URL` and `SystemClock`:
 
-Use `Settings` with `DEMO_PASSCODE`, a minimum 32-character `APP_AUTH_SECRET`,
-`WEB_ORIGIN` (default http://localhost:3000), and optional `POLICY_SET`,
-`POLICY_VERSION`, `POLICIES_DIR`, `REPORTS_DIR`, and `TOKEN_TTL_SECONDS`.
-Settings may be passed explicitly for tests or loaded from the environment/.env.
-The app never supplies a default passcode or signing key.
+```bash
+uv run uvicorn psa.api.main:app --port 8000
+```
 
-Every route in docs/contracts/api.md is implemented. Login issues an HMAC-SHA256
-signed, purpose-bound token with expiry; health is public per its endpoint contract.
-All other routes require the token. Demo email lookup identifies a customer but
-never sets identity_verified. This is a shared demo operator console, not a
-multi-tenant authorization scheme.
+## Settings
 
-Conversation pagination uses a stable timestamp/ID cursor. Runtime methods own
-conversation/event/approval persistence. Approval resolution serializes API
-callers with a PostgreSQL advisory transaction lock; repeated resolution returns
-409. Policies come from PolicyRegistry; the detail endpoint returns the runtime's
-active version. Evals read only EvalRunReport JSON, excluding checkpoint files.
-Errors use the documented envelope, and CORS allows the configured web origin.
+`Settings` reads `DEMO_PASSCODE`, an `APP_AUTH_SECRET` of at least 32 characters, `WEB_ORIGIN` (default `http://localhost:3000`), and the optional `POLICY_SET`, `POLICY_VERSION`, `POLICIES_DIR`, `REPORTS_DIR` and `TOKEN_TTL_SECONDS`. Settings can be passed explicitly in tests or loaded from the environment and `.env`. The app never supplies a default passcode or signing key.
 
-Tests use the reference FakeRuntime with a persistence adapter and isolated
-Postgres fixtures; database tests skip when Postgres is unavailable. Contract tests
-validate all 17 JSON examples, expanding the document's explicit comment and enum
-placeholders without modifying the frozen API contract.
+## Behavior
+
+- Every route in `docs/contracts/api.md` is implemented.
+- Login issues an HMAC-SHA256 signed, purpose-bound token with an expiry. Health is public; every other route requires the token.
+- Looking up a customer by email identifies them but never sets `identity_verified`. This is a shared operator console for a demo, not a multi-tenant authorization scheme.
+- Conversation pagination uses a stable timestamp and ID cursor.
+- The runtime owns conversation, event and approval persistence. Approval resolution serializes callers with a PostgreSQL advisory transaction lock, and a repeated resolution returns 409.
+- Policies come from `PolicyRegistry`. The detail endpoint returns the runtime's active version, and the diff endpoint compares two registered versions rule by rule.
+- Eval endpoints read `EvalRunReport` JSON from the reports directory, excluding checkpoint files.
+- Errors use the documented envelope, and CORS allows the configured web origin.
+
+## Tests
+
+Tests use the reference `FakeRuntime` with a persistence adapter and isolated Postgres fixtures; database tests skip when Postgres is unavailable. Contract tests validate every JSON example in `docs/contracts/api.md` against the response models.

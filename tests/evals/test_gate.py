@@ -1,4 +1,4 @@
-"""T5.2 / T5.3: comparison table and policy-regression gate on synthetic reports."""
+"""Comparison table and policy-regression gate on synthetic reports."""
 
 from __future__ import annotations
 

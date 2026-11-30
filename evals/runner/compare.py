@@ -1,4 +1,4 @@
-"""Compare an eval report with an accepted baseline (T5.2).
+"""Compare an eval report with an accepted baseline.
 
     uv run python -m evals.runner.compare evals/reports/<run>.json \
         [--baseline evals/baselines/regression.json]
