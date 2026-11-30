@@ -3,7 +3,17 @@ import { ConversationBuilder, DAY, MINUTE, iso, prng } from "./mock/builder";
 import { buildEvalRuns, summarizeRun } from "./mock/evals";
 import { MOCK_POLICY_DETAIL, MOCK_POLICY_SUMMARY, MOCK_POLICY_VERSIONS, diffMockPolicy } from "./mock/policies";
 import { buildSeed } from "./mock/seed";
-import { DEMO_CUSTOMERS, FALLBACK_REPLY, STORIES, routeStory } from "./mock/stories";
+import {
+  DEMO_CUSTOMERS,
+  FALLBACK_REPLY,
+  STORIES,
+  parseVerificationDetails,
+  routeStory,
+  verificationTurn,
+  type PendingVerification,
+  type StoryId,
+  type TurnResult,
+} from "./mock/stories";
 import * as s from "./schemas";
 import type {
   Approval,
@@ -31,6 +41,8 @@ interface MockConversation {
   conversation_id: string;
   customer_id: string | null;
   events: Event[];
+  verification: PendingVerification | null;
+  verificationFailures: number;
 }
 
 /**
@@ -58,6 +70,8 @@ export class MockClient implements ApiClient {
         conversation_id: c.conversation_id,
         customer_id: c.customer_id,
         events: c.events,
+        verification: null,
+        verificationFailures: 0,
       });
     }
     for (const a of seed.approvals) this.approvals.set(a.approval_id, a);
@@ -115,7 +129,7 @@ export class MockClient implements ApiClient {
     this.chatClock += 5 * MINUTE;
     const b = new ConversationBuilder(id, iso(this.chatClock));
     b.started(customerId, iso(this.chatClock));
-    this.conversations.set(id, { conversation_id: id, customer_id: customerId, events: b.events });
+    this.conversations.set(id, { conversation_id: id, customer_id: customerId, events: b.events, verification: null, verificationFailures: 0 });
     return s.CreateConversationResponseSchema.parse({ conversation_id: id, started_at: b.events[0].at });
   }
 
@@ -139,16 +153,28 @@ export class MockClient implements ApiClient {
     }
     const before = convo.events.length;
     const b = new ConversationBuilder(conversationId, CHAT_EPOCH, convo.events);
+    const details = convo.verification ? parseVerificationDetails(text) : null;
     const story = routeStory(text);
     let reply: string;
     let pendingApprovalId: string | null = null;
-    if (story) {
-      const result = STORIES[story](b, { customerId: convo.customer_id }, text);
-      reply = result.reply;
+    const settle = (result: TurnResult, from: StoryId): string => {
       if (result.approval) {
         this.approvals.set(result.approval.approval_id, result.approval);
         pendingApprovalId = result.approval.approval_id;
       }
+      convo.verification = result.verificationOrderId
+        ? { story: from, orderId: result.verificationOrderId, failures: convo.verificationFailures }
+        : null;
+      return result.reply;
+    };
+    if (convo.verification && details) {
+      const pending = convo.verification;
+      const result = verificationTurn(b, pending, text, details);
+      convo.verificationFailures = result.failures;
+      if (result.customerId) convo.customer_id = result.customerId;
+      reply = settle(result, pending.story);
+    } else if (story) {
+      reply = settle(STORIES[story](b, { customerId: convo.customer_id }, text), story);
     } else {
       b.user(text);
       b.model(1100, 45);

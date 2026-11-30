@@ -10,6 +10,8 @@ import {
   CircleCheckBig,
 } from "lucide-react";
 import { DecisionBadge } from "@/components/decision-badge";
+import { EventNotice, VerificationBadge } from "@/components/event-notices";
+import { ExecutionResult } from "@/components/execution-result";
 import { FactsSnapshot, JsonBlock } from "@/components/facts-snapshot";
 import { ErrorState, LoadingState, PageHeader } from "@/components/page";
 import { RuleResultsTable } from "@/components/rule-results-table";
@@ -17,10 +19,23 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { GlassPanel } from "@/components/ui/glass";
 import type { Event, EventType } from "@/lib/api/types";
 import { useConversationEvents } from "@/lib/api/queries";
-import { ACTION_LABELS, EVENT_LABELS, describeArgs, extractActions, summarizeEvent } from "@/lib/events";
+import {
+  ACTION_LABELS,
+  EVENT_LABELS,
+  describeArgs,
+  extractActions,
+  extractFollowUps,
+  isNoticeEvent,
+  summarizeEvent,
+  verificationStatus,
+  type ActionView,
+  type FollowUpView,
+} from "@/lib/events";
 import { cn, formatDateTime, formatTime } from "@/lib/utils";
 
 const TYPE_TONE: Partial<Record<EventType, string>> = {
+  verification_requested: "bg-teal-400",
+  verification_completed: "bg-teal-600",
   user_message: "bg-primary",
   agent_message: "bg-muted-foreground",
   action_proposed: "bg-violet-500",
@@ -33,7 +48,45 @@ const TYPE_TONE: Partial<Record<EventType, string>> = {
   follow_up_fired: "bg-sky-600",
 };
 
-function EventDetail({ event }: { event: Event }) {
+function ApprovalOutcome({ view, jumpTo }: { view: ActionView; jumpTo: (seq: number) => void }) {
+  if (view.executed) {
+    return (
+      <div className="space-y-1.5">
+        <p className="flex flex-wrap items-center gap-1.5 text-sm">
+          <CircleCheckBig aria-hidden className="size-4 text-emerald-600 dark:text-emerald-300" />
+          Executed {ACTION_LABELS[view.intent.args.action].toLowerCase()} ·{" "}
+          <button
+            type="button"
+            onClick={() => jumpTo(view.executed!.seq)}
+            className="text-xs text-primary underline underline-offset-2"
+          >
+            event #{view.executed.seq}
+          </button>
+        </p>
+        <ExecutionResult result={view.executed.payload.result} />
+      </div>
+    );
+  }
+  if (view.failed) return <p className="text-sm text-red-700 dark:text-red-400">Execution failed: {view.failed.payload.error}</p>;
+  if (view.approvalResolution === "rejected") return <p className="text-sm text-muted-foreground">Not executed.</p>;
+  return <p className="text-sm text-muted-foreground">Approved; execution not logged yet.</p>;
+}
+
+function EventDetail({
+  event,
+  actions,
+  followUps,
+  jumpTo,
+}: {
+  event: Event;
+  actions: ActionView[];
+  followUps: Map<string, FollowUpView>;
+  jumpTo: (seq: number) => void;
+}) {
+  const resolvedView =
+    event.type === "approval_resolved" ? actions.find((a) => a.approvalId === event.payload.approval_id) : undefined;
+  const executedView =
+    event.type === "action_executed" ? actions.find((a) => a.intent.intent_id === event.payload.intent_id) : undefined;
   return (
     <div className="space-y-4">
       <div>
@@ -86,6 +139,56 @@ function EventDetail({ event }: { event: Event }) {
         </div>
       )}
 
+      {isNoticeEvent(event) && <EventNotice event={event} followUps={followUps} />}
+
+      {event.type === "approval_resolved" && (
+        <div className="space-y-3">
+          <p className="text-sm">
+            <span className={cn("font-medium", event.payload.resolution === "approved" ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-400")}>
+              {event.payload.resolution === "approved" ? "Approved" : "Rejected"}
+            </span>{" "}
+            by {event.payload.reviewer}
+            {resolvedView && (
+              <span className="text-muted-foreground">
+                {" "}
+                · {ACTION_LABELS[resolvedView.intent.args.action]} {describeArgs(resolvedView.intent.args)}
+              </span>
+            )}
+          </p>
+          {event.payload.note && (
+            <p className="rounded-xl border border-dashed border-glass-edge px-3 py-2 text-xs">
+              <span className="font-medium">Reviewer note:</span> “{event.payload.note}”
+            </p>
+          )}
+          {resolvedView && <ApprovalOutcome view={resolvedView} jumpTo={jumpTo} />}
+        </div>
+      )}
+
+      {event.type === "action_executed" && (
+        <div className="space-y-2">
+          {executedView && (
+            <p className="text-sm font-medium">
+              {ACTION_LABELS[executedView.intent.args.action]}{" "}
+              <span className="font-normal text-muted-foreground">· {describeArgs(executedView.intent.args)}</span>
+            </p>
+          )}
+          {executedView?.resolved && (
+            <p className="text-xs text-muted-foreground">
+              After approval by {executedView.resolved.payload.reviewer} (
+              <button
+                type="button"
+                onClick={() => jumpTo(executedView.resolved!.seq)}
+                className="text-primary underline underline-offset-2"
+              >
+                event #{executedView.resolved.seq}
+              </button>
+              )
+            </p>
+          )}
+          <ExecutionResult result={event.payload.result} />
+        </div>
+      )}
+
       {event.type === "tool_result" && typeof event.payload.result?.notes === "string" && (
         <div role="note" className="flex gap-2 rounded-xl border border-amber-600/30 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 dark:border-amber-300/25 dark:bg-amber-400/10 dark:text-amber-100">
           <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -115,6 +218,8 @@ export function ReplayView({ conversationId }: { conversationId: string }) {
   const visible = useMemo(() => events.filter((e) => !hidden.has(e.type)), [events, hidden]);
   const presentTypes = useMemo(() => [...new Set(events.map((e) => e.type))], [events]);
   const actions = useMemo(() => extractActions(events), [events]);
+  const followUps = useMemo(() => extractFollowUps(events), [events]);
+  const verification = useMemo(() => verificationStatus(events), [events]);
   const selected =
     visible.find((e) => e.seq === selectedSeq) ?? visible[0] ?? null;
   const index = selected ? visible.indexOf(selected) : -1;
@@ -183,7 +288,12 @@ export function ReplayView({ conversationId }: { conversationId: string }) {
     <>
       <div className="mb-2">{back}</div>
       <PageHeader
-        title={<span className="font-mono text-lg">{conversationId}</span>}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-lg">{conversationId}</span>
+            {verification && <VerificationBadge status={verification} />}
+          </span>
+        }
         description={
           <>
             {events.length} events · policy {policyVersions.length ? policyVersions.join(", ") : "—"} · use ← / → to step
@@ -213,6 +323,12 @@ export function ReplayView({ conversationId }: { conversationId: string }) {
                       {a.approvalId ? ` + approval ${a.approvalId}` : ""}
                     </button>
                   )}
+                  {a.resolved && (
+                    <span className="text-xs text-muted-foreground">approved by {a.resolved.payload.reviewer}</span>
+                  )}
+                  <div className="w-full pl-6">
+                    <ExecutionResult result={a.executed!.payload.result} label={`Result of ${ACTION_LABELS[a.intent.args.action]}`} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -312,7 +428,7 @@ export function ReplayView({ conversationId }: { conversationId: string }) {
                       </span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
                         {e.type === "policy_decision" && <DecisionBadge outcome={e.payload.decision.outcome} size="sm" />}
-                        <span className="truncate">{e.type === "policy_decision" ? `${e.payload.decision.rule_results.length} rules` : summarizeEvent(e)}</span>
+                        <span className="truncate">{e.type === "policy_decision" ? `${e.payload.decision.rule_results.length} rules` : summarizeEvent(e, followUps)}</span>
                       </span>
                     </span>
                   </button>
@@ -323,7 +439,7 @@ export function ReplayView({ conversationId }: { conversationId: string }) {
         </GlassPanel>
 
         <GlassPanel as="section" aria-label="Event detail" aria-live="polite" className="p-5">
-          {selected ? <EventDetail event={selected} /> : <p className="text-sm text-muted-foreground">No events match the filter.</p>}
+          {selected ? <EventDetail event={selected} actions={actions} followUps={followUps} jumpTo={jumpTo} /> : <p className="text-sm text-muted-foreground">No events match the filter.</p>}
         </GlassPanel>
       </div>
     </>

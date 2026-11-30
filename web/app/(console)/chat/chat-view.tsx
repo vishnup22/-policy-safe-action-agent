@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, History, Loader2, Plus, Send, User } from "lucide-react";
 import { toast } from "sonner";
 import { ActionCard } from "@/components/action-card";
 import { DecisionBadge, OUTCOME_META } from "@/components/decision-badge";
+import { EventNotice, VerificationBadge } from "@/components/event-notices";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GlassPanel } from "@/components/ui/glass";
@@ -16,16 +17,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, type DecisionOutcome } from "@/lib/api";
 import { DEMO_CUSTOMERS, DEMO_PROMPTS } from "@/lib/api/mock/stories";
 import { queryKeys } from "@/lib/api/queries";
+import type { Event } from "@/lib/api/types";
 import { useApi } from "@/lib/auth";
-import { extractActions, type ActionView } from "@/lib/events";
+import { extractActions, extractFollowUps, turnItems, verificationStatus, type TurnItem } from "@/lib/events";
 import { cn, formatTime } from "@/lib/utils";
+
+const APPROVAL_POLL_MS = 5000;
 
 interface Turn {
   key: string;
   role: "user" | "agent";
   text: string;
   at: string;
-  actions: ActionView[];
+  items: TurnItem[];
 }
 
 interface Session {
@@ -39,8 +43,24 @@ export function ChatView() {
   const [email, setEmail] = useState(DEMO_CUSTOMERS[0].email);
   const [session, setSession] = useState<Session | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [log, setLog] = useState<Event[]>([]);
   const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLLIElement>(null);
+
+  const awaitingApproval = useMemo(
+    () => extractActions(log).some((a) => a.approvalId && !a.approvalResolution),
+    [log],
+  );
+  const polled = useQuery({
+    queryKey: queryKeys.events(session?.conversationId ?? ""),
+    queryFn: () => api.getEvents(session!.conversationId),
+    enabled: !!session && awaitingApproval,
+    refetchInterval: APPROVAL_POLL_MS,
+  });
+  const events = polled.data && polled.data.events.length > log.length ? polled.data.events : log;
+  const latestActions = useMemo(() => new Map(extractActions(events).map((a) => [a.intent.intent_id, a])), [events]);
+  const followUps = useMemo(() => extractFollowUps(events), [events]);
+  const verification = useMemo(() => verificationStatus(events), [events]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
@@ -52,6 +72,7 @@ export function ChatView() {
     onSuccess: (res, customerEmail) => {
       setSession({ conversationId: res.conversation_id, email: customerEmail });
       setTurns([]);
+      setLog([]);
       void qc.invalidateQueries({ queryKey: queryKeys.conversations });
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : "Couldn't start a conversation"),
@@ -70,7 +91,7 @@ export function ChatView() {
     onMutate: (text) => {
       setTurns((t) => [
         ...t,
-        { key: `u${t.length}`, role: "user", text, at: new Date().toISOString(), actions: [] },
+        { key: `u${t.length}`, role: "user", text, at: new Date().toISOString(), items: [] },
       ]);
       setDraft("");
     },
@@ -82,9 +103,10 @@ export function ChatView() {
           role: "agent",
           text: res.reply.text,
           at: res.reply.at,
-          actions: extractActions(res.events),
+          items: turnItems(res.events),
         },
       ]);
+      setLog((l) => [...l, ...res.events]);
       void qc.invalidateQueries({ queryKey: queryKeys.conversations });
       if (res.pending_approval_id) {
         void qc.invalidateQueries({ queryKey: queryKeys.approvalsRoot });
@@ -121,6 +143,7 @@ export function ChatView() {
   function reset() {
     setSession(null);
     setTurns([]);
+    setLog([]);
     setDraft("");
   }
 
@@ -129,7 +152,10 @@ export function ChatView() {
       <GlassPanel as="section" aria-label="Conversation" className="flex min-h-[70dvh] min-w-0 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold tracking-tight">Customer chat</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight">Customer chat</h1>
+              {verification && <VerificationBadge status={verification} />}
+            </div>
             <p className="truncate text-xs text-muted-foreground">
               {session ? (
                 <>
@@ -186,9 +212,13 @@ export function ChatView() {
                   <span className="sr-only">{turn.role === "user" ? "Customer: " : "Agent: "}</span>
                   {turn.text}
                 </div>
-                {turn.actions.map((view) => (
-                  <div key={view.intent.intent_id} className="w-full">
-                    <ActionCard view={view} />
+                {turn.items.map((item) => (
+                  <div key={item.seq} className="w-full">
+                    {item.kind === "action" ? (
+                      <ActionCard view={latestActions.get(item.view.intent.intent_id) ?? item.view} />
+                    ) : (
+                      <EventNotice event={item.event} followUps={followUps} />
+                    )}
                   </div>
                 ))}
                 <time className="text-[11px] text-muted-foreground" dateTime={turn.at}>
@@ -266,8 +296,24 @@ export function ChatView() {
             </datalist>
             <p className="text-xs text-muted-foreground">
               A known email simulates a logged-in, verified customer. Leave it empty to see{" "}
-              <code className="font-mono">REQUIRE_VERIFICATION</code>.
+              <code className="font-mono">REQUIRE_VERIFICATION</code>, then reply with the order&apos;s email and
+              postal code to verify.
             </p>
+            <details className="text-xs">
+              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                Demo identity details
+              </summary>
+              <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[11px]">
+                {DEMO_CUSTOMERS.map((c) => (
+                  <div key={c.customer_id} className="contents">
+                    <dt className="text-muted-foreground">{c.order_id}</dt>
+                    <dd className="break-all">
+                      {c.email} {c.postal_code}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
             {!session && (
               <Button
                 variant="secondary"
