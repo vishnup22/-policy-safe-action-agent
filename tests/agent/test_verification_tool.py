@@ -114,7 +114,13 @@ def test_both_agents_can_call_it(
     assert of_type(turn.events, EventType.VERIFICATION_COMPLETED)
 
 
-def test_stub_before_t6_2_is_a_tool_error_not_a_crash(shop: Shop) -> None:
+def test_unimplemented_verifier_is_a_tool_error_not_a_crash(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def not_implemented(*_: object, **__: object) -> VerificationResult:
+        raise NotImplementedError
+
+    monkeypatch.setattr("psa.agent.agents.verify_identity", not_implemented)
     oid = shop.order()
     h = harness(shop, G, [verify_step(shop, oid), REPLY], customer_id=None, verified=False)
     turn = h.runtime.handle_user_message(h.conversation_id, "it's me")
