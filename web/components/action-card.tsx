@@ -6,6 +6,7 @@ import { decidingRules } from "@/lib/decisions";
 import { ACTION_LABELS, describeArgs, type ActionView } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { DecisionBadge } from "./decision-badge";
+import { ExecutionResult } from "./execution-result";
 import { FactsSnapshot } from "./facts-snapshot";
 import { RuleResultsTable } from "./rule-results-table";
 
@@ -24,13 +25,24 @@ function ArgsList({ args }: { args: Record<string, unknown> }) {
   );
 }
 
+function ReviewerNote({ note }: { note: string | null }) {
+  if (!note) return null;
+  return <p className="text-xs text-muted-foreground">Reviewer note: “{note}”</p>;
+}
+
 function StatusLine({ view }: { view: ActionView }) {
+  const resolved = view.resolved?.payload;
   if (view.executed) {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
-        <CircleCheckBig aria-hidden className="size-3.5" />
-        Executed · <span className="font-mono">{view.executed.payload.idempotency_key}</span>
-      </p>
+      <div className="space-y-1.5">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+          <CircleCheckBig aria-hidden className="size-3.5" />
+          {resolved?.resolution === "approved" ? <>Approved by {resolved.reviewer}, then executed</> : "Executed"} ·{" "}
+          <span className="font-mono">{view.executed.payload.idempotency_key}</span>
+        </p>
+        <ReviewerNote note={resolved?.note ?? null} />
+        <ExecutionResult result={view.executed.payload.result} />
+      </div>
     );
   }
   if (view.failed) {
@@ -45,7 +57,14 @@ function StatusLine({ view }: { view: ActionView }) {
     );
   }
   if (view.approvalResolution === "rejected") {
-    return <p className="text-xs text-red-700 dark:text-red-400">Approval rejected — not executed</p>;
+    return (
+      <div className="space-y-1">
+        <p className="text-xs text-red-700 dark:text-red-400">
+          Rejected{resolved ? ` by ${resolved.reviewer}` : ""} — not executed
+        </p>
+        <ReviewerNote note={resolved?.note ?? null} />
+      </div>
+    );
   }
   if (view.decision && view.decision.outcome !== "ALLOW") {
     return <p className="text-xs text-muted-foreground">Not executed</p>;

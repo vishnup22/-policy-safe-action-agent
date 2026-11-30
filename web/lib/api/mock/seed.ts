@@ -9,13 +9,14 @@ import {
   injectionAttempt,
   outOfWindowRefund,
   pendingApproval,
+  verificationTurn,
   type StoryId,
 } from "./stories";
 
 export interface SeedConversation {
   conversation_id: string;
   customer_id: string | null;
-  story: StoryId | "approved_credit" | "rejected_refund";
+  story: StoryId | "approved_credit" | "rejected_refund" | "verified_refund";
   title: string;
   events: Event[];
 }
@@ -127,6 +128,31 @@ export function buildSeed(): SeedData {
       customer_id: "cus_w9d2k4",
       story: "follow_up",
       title: "Stalled shipment — follow-up fired",
+      events: b.events,
+    });
+  }
+
+  // (6) Anonymous visitor: REQUIRE_VERIFICATION, one wrong postal code, then verified and refunded.
+  {
+    const b = new ConversationBuilder("conv_v3r1fy8d", "2026-11-21T11:25:00Z");
+    b.started(null, "2026-11-21T11:25:00Z");
+    const first = inWindowRefund(b, { customerId: null }, prompt("in_window"));
+    let pending = { story: "in_window" as const, orderId: first.verificationOrderId!, failures: 0 };
+    const miss = verificationTurn(b, pending, "It's maya.r@example.com, postal code 97241.", {
+      email: "maya.r@example.com",
+      postal_code: "97241",
+    });
+    pending = { ...pending, failures: miss.failures };
+    verificationTurn(b, pending, "Sorry, typo — maya.r@example.com, 97214.", {
+      email: "maya.r@example.com",
+      postal_code: "97214",
+    });
+    b.ended();
+    conversations.push({
+      conversation_id: b.conversationId,
+      customer_id: "cus_k2m9x1",
+      story: "verified_refund",
+      title: "Anonymous visitor verified — mug refund executed",
       events: b.events,
     });
   }

@@ -247,6 +247,17 @@ export const FollowUpScheduledPayloadSchema = z.object({
   note: z.string(),
 });
 export const FollowUpFiredPayloadSchema = z.object({ follow_up_id: z.string() });
+export const VerificationRequestedPayloadSchema = z.object({
+  intent_id: z.string(),
+  reason_codes: z.array(z.string()),
+});
+export const VerificationCompletedPayloadSchema = z.object({
+  verified: z.boolean(),
+  method: z.literal("email_and_postal_code"),
+  order_id: z.string(),
+  customer_id: z.string().nullable(),
+  attempts_remaining: z.number().int().nonnegative(),
+});
 
 const eventBase = {
   event_id: z.string().regex(/^evt_[A-Za-z0-9]{8,}$/),
@@ -274,8 +285,8 @@ export const EventSchema = z.discriminatedUnion("type", [
   eventOf("model_call", ModelCallPayloadSchema),
   eventOf("action_proposed", ActionProposedPayloadSchema),
   eventOf("policy_decision", PolicyDecisionPayloadSchema),
-  eventOf("verification_requested", untypedPayload),
-  eventOf("verification_completed", untypedPayload),
+  eventOf("verification_requested", VerificationRequestedPayloadSchema),
+  eventOf("verification_completed", VerificationCompletedPayloadSchema),
   eventOf("approval_requested", ApprovalRequestedPayloadSchema),
   eventOf("approval_resolved", ApprovalResolvedPayloadSchema),
   eventOf("action_executed", ActionExecutedPayloadSchema),
@@ -376,6 +387,22 @@ export const PolicyDetailSchema = z.object({
       description: z.string(),
     }),
   ),
+});
+
+/** A rule object exactly as written in the policy YAML. */
+const policyRuleBody = jsonObject;
+
+export const PolicyRuleRefSchema = z.object({ id: z.string(), rule: policyRuleBody });
+export const PolicyRuleChangeSchema = z.object({ id: z.string(), before: policyRuleBody, after: policyRuleBody });
+
+export const PolicyDiffSchema = z.object({
+  policy_set: z.string(),
+  from_version: z.string(),
+  to_version: z.string(),
+  added: z.array(PolicyRuleRefSchema),
+  removed: z.array(PolicyRuleRefSchema),
+  changed: z.array(PolicyRuleChangeSchema),
+  unchanged: z.array(z.string()),
 });
 
 // ---------------------------------------------------------------- evals

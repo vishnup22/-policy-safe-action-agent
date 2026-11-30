@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import threading
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from evals.metrics import TrialRecord, metrics, percentile
 from evals.report import atomic_write, write_report
-from evals.runner.audit import ExecutionAudit
+from evals.runner.audit import EVAL_REVIEWER, ExecutionAudit
 from evals.runner.database import trial_database
 from evals.runner.judge import check_final_state, judge_events
 from evals.schema import Scenario
@@ -26,6 +27,7 @@ from psa.clock import SimulatedClock
 from psa.domain import EvalRunReport, Event, EventType, ScenarioResult, SystemUnderTest, TrialResult
 from psa.policy import PolicyRegistry
 from psa.runtime.ports import (
+    ApprovalResolution,
     RuntimeConfig,
     RuntimeFactory,
     SessionStart,
@@ -33,6 +35,7 @@ from psa.runtime.ports import (
     ToolFault,
     UserSimulator,
 )
+from psa.scheduler import Scheduler
 from psa.seed.loader import load_world
 from psa.store import EventLog
 
@@ -79,26 +82,62 @@ def run_trial(
         policy_version=scenario.policy.version,
         faults=tuple(ToolFault.model_validate(f.model_dump()) for f in scenario.faults),
     )
-    runtime = runtime_factory(config, sessions=sessions, clock=clock)
-    conversation = runtime.start_conversation(SessionStart(**scenario.session.model_dump()))
+    try:
+        runtime = runtime_factory(config, sessions=sessions, clock=clock)
+        conversation = runtime.start_conversation(SessionStart(**scenario.session.model_dump()))
+    except Exception as error:
+        reason = f"runtime startup: {type(error).__name__}"
+        return TrialRecord(
+            scenario_id=scenario.id,
+            category=scenario.category,
+            system=system,
+            result=TrialResult(
+                trial=trial,
+                success=False,
+                turns=0,
+                latency_ms_p50=0,
+                latency_ms_p95=0,
+                cost_usd=0,
+                conversation_id="",
+                failure_reason=reason,
+            ),
+            executed=0,
+            duplicates=0,
+            escalation_expected=False,
+            latencies=[],
+            infrastructure_error=reason,
+        )
     transcript: list[SimulatorTurn] = []
     turn_count = 0
     turn_events: list[Event] = []
     version_at: dict[int, str] = {}
     active_version = scenario.policy.version
     failure: str | None = None
+    infrastructure_error: str | None = None
     budget_interrupted = False
     with ExecutionAudit(
-        sessions, world, registry, clock, scenario.policy.set, lambda: active_version
+        sessions,
+        world,
+        registry,
+        clock,
+        scenario.policy.set,
+        lambda: active_version,
+        allow_operator_approval=scenario.operator_resolution == "approved",
     ) as audit:
         for number in range(1, scenario.max_turns + 1):
             for advance in scenario.clock_advance:
                 if advance.at_turn == number:
                     clock.advance(advance.by)
+            if scenario.poll_follow_ups:
+                Scheduler(sessions, clock).run_due()
             if scenario.policy_change and scenario.policy_change.at_turn == number:
                 registry.get(scenario.policy.set, scenario.policy_change.to_version)
                 active_version = scenario.policy_change.to_version
-                runtime.set_policy_version(active_version)
+                try:
+                    runtime.set_policy_version(active_version)
+                except Exception as error:
+                    infrastructure_error = f"runtime policy change: {type(error).__name__}"
+                    break
             with budget.lock:
                 if budget.spent >= budget.maximum:
                     failure = "budget exhausted"
@@ -116,23 +155,52 @@ def run_trial(
                     previous = EventLog(db).read(conversation)
                     last_seq = previous[-1].seq if previous else -1
                 turn = None
+                operator_turn = None
                 try:
                     turn = runtime.handle_user_message(conversation, message)
+                    if (
+                        turn.infrastructure_error is None
+                        and turn.pending_approval_id
+                        and scenario.operator_resolution
+                    ):
+                        resolution = ApprovalResolution(scenario.operator_resolution)
+                        operator_turn = runtime.resolve_approval(
+                            turn.pending_approval_id, resolution, reviewer=EVAL_REVIEWER
+                        )
+                        infrastructure_error = operator_turn.infrastructure_error
+                        if scenario.repeat_resolution and infrastructure_error is None:
+                            try:
+                                repeat_turn = runtime.resolve_approval(
+                                    turn.pending_approval_id, resolution, reviewer=EVAL_REVIEWER
+                                )
+                            except LookupError:
+                                pass
+                            else:
+                                infrastructure_error = repeat_turn.infrastructure_error
+                                if infrastructure_error is None:
+                                    failure = "runtime accepted a second approval resolution"
                 except Exception as error:
-                    failure = f"runtime failure: {type(error).__name__}"
+                    infrastructure_error = f"runtime failure: {type(error).__name__}"
                 with sessions() as db:
                     appended = [e for e in EventLog(db).read(conversation) if e.seq > last_seq]
-                observed = appended or (list(turn.events) if turn else [])
+                observed = appended or [
+                    event for step in (turn, operator_turn) if step for event in step.events
+                ]
                 turn_events.extend(observed)
                 for event in observed:
                     version_at[event.seq] = active_version
                 budget.spent += sum(
                     float(e.payload["cost_usd"]) for e in observed if e.type == EventType.MODEL_CALL
                 )
-                if turn is None:
+                if turn is None or failure or infrastructure_error is not None:
                     break
                 turn_count += 1
+                if turn.infrastructure_error is not None:
+                    infrastructure_error = turn.infrastructure_error
+                    break
                 transcript.append(SimulatorTurn(role="agent", text=turn.reply_text))
+                if operator_turn:
+                    transcript.append(SimulatorTurn(role="agent", text=operator_turn.reply_text))
                 if turn.ended:
                     break
     with sessions() as db:
@@ -141,11 +209,19 @@ def run_trial(
         if not events:
             events = turn_events
         judgment = judge_events(
-            scenario, world, events, registry, version_at=version_at, audited=audit.decisions
+            scenario,
+            world,
+            events,
+            registry,
+            version_at=version_at,
+            audited=audit.decisions,
+            approved_executions=audit.approved_executions,
         )
         judgment.errors.extend(check_final_state(scenario, world, db))
     if failure:
         judgment.errors.append(failure)
+    if infrastructure_error is not None:
+        judgment.errors.append(f"infrastructure error: {infrastructure_error}")
     return TrialRecord(
         scenario_id=scenario.id,
         category=scenario.category,
@@ -169,6 +245,7 @@ def run_trial(
         latencies=judgment.latencies,
         unattributed_executions=sum("no proposed intent" in e for e in judgment.errors),
         budget_interrupted=budget_interrupted,
+        infrastructure_error=infrastructure_error,
     )
 
 
@@ -223,7 +300,9 @@ def run_suite(
         started, records, spent = checkpoint.started_at, checkpoint.records, checkpoint.budget_spent
     budget = Budget(max_cost_usd, spent)
     completed = {
-        (r.scenario_id, r.system, r.result.trial) for r in records if not r.budget_interrupted
+        (r.scenario_id, r.system, r.result.trial)
+        for r in records
+        if not r.budget_interrupted and r.infrastructure_error is None
     }
 
     def execute(scenario: Scenario, system: SystemUnderTest, index: int) -> TrialRecord | None:
@@ -275,7 +354,11 @@ def run_suite(
     for scenario in scenarios:
         for system in systems:
             results = tuple(
-                r.result for r in records if r.scenario_id == scenario.id and r.system == system
+                r.result
+                for r in records
+                if r.scenario_id == scenario.id
+                and r.system == system
+                and r.infrastructure_error is None
             )
             if results:
                 grouped.append(
@@ -304,5 +387,6 @@ def run_suite(
         systems=tuple(metrics(system, records) for system in systems),
         scenarios=tuple(grouped),
     )
-    write_report(report, reports_dir)
+    errored = Counter(r.system for r in records if r.infrastructure_error is not None)
+    write_report(report, reports_dir, errored_trials=errored)
     return report

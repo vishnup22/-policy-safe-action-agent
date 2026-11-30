@@ -10,6 +10,7 @@ export interface ActionView {
   failed: EventOf<"action_failed"> | null;
   approvalId: string | null;
   approvalResolution: "approved" | "rejected" | null;
+  resolved: EventOf<"approval_resolved"> | null;
 }
 
 /** Join proposals with their decision, approval and execution by intent_id. */
@@ -28,6 +29,7 @@ export function extractActions(events: Event[]): ActionView[] {
           failed: null,
           approvalId: null,
           approvalResolution: null,
+          resolved: null,
         });
         break;
       case "policy_decision": {
@@ -47,7 +49,10 @@ export function extractActions(events: Event[]): ActionView[] {
       case "approval_resolved": {
         const intentId = approvalToIntent.get(e.payload.approval_id);
         const v = intentId ? views.get(intentId) : undefined;
-        if (v) v.approvalResolution = e.payload.resolution;
+        if (v) {
+          v.approvalResolution = e.payload.resolution;
+          v.resolved = e;
+        }
         break;
       }
       case "action_executed": {
@@ -63,6 +68,88 @@ export function extractActions(events: Event[]): ActionView[] {
     }
   }
   return [...views.values()];
+}
+
+export type NoticeEvent = EventOf<
+  "verification_requested" | "verification_completed" | "follow_up_scheduled" | "follow_up_fired"
+>;
+
+const NOTICE_TYPES = new Set<EventType>([
+  "verification_requested",
+  "verification_completed",
+  "follow_up_scheduled",
+  "follow_up_fired",
+]);
+
+export function isNoticeEvent(e: Event): e is NoticeEvent {
+  return NOTICE_TYPES.has(e.type);
+}
+
+export type TurnItem =
+  | { kind: "action"; seq: number; view: ActionView }
+  | { kind: "notice"; seq: number; event: NoticeEvent };
+
+/** Action cards and verification / follow-up notices from one chat reply, in log order. */
+export function turnItems(events: Event[]): TurnItem[] {
+  const items: TurnItem[] = [
+    ...extractActions(events).map((view) => ({ kind: "action" as const, seq: view.proposedSeq, view })),
+    ...events.filter(isNoticeEvent).map((event) => ({ kind: "notice" as const, seq: event.seq, event })),
+  ];
+  return items.sort((a, b) => a.seq - b.seq);
+}
+
+export type VerificationStatus =
+  | { state: "verified"; customerId: string | null; orderId: string; at: string }
+  | { state: "requested"; reasonCodes: string[]; at: string }
+  | { state: "failed"; attemptsRemaining: number; orderId: string; at: string }
+  | { state: "locked"; orderId: string; at: string };
+
+/** Where identity verification stands after these events; null if it never came up. Verified is sticky. */
+export function verificationStatus(events: Event[]): VerificationStatus | null {
+  let status: VerificationStatus | null = null;
+  for (const e of events) {
+    if (status?.state === "verified") break;
+    if (e.type === "verification_requested") {
+      status = { state: "requested", reasonCodes: e.payload.reason_codes, at: e.at };
+    } else if (e.type === "verification_completed") {
+      const { verified, customer_id, order_id, attempts_remaining } = e.payload;
+      status = verified
+        ? { state: "verified", customerId: customer_id, orderId: order_id, at: e.at }
+        : attempts_remaining > 0
+          ? { state: "failed", attemptsRemaining: attempts_remaining, orderId: order_id, at: e.at }
+          : { state: "locked", orderId: order_id, at: e.at };
+    }
+  }
+  return status;
+}
+
+export interface FollowUpView {
+  followUpId: string;
+  scheduled: EventOf<"follow_up_scheduled"> | null;
+  fired: EventOf<"follow_up_fired"> | null;
+}
+
+/** Pair each follow-up's schedule with its firing by follow_up_id. */
+export function extractFollowUps(events: Event[]): Map<string, FollowUpView> {
+  const views = new Map<string, FollowUpView>();
+  const get = (id: string) => {
+    let v = views.get(id);
+    if (!v) views.set(id, (v = { followUpId: id, scheduled: null, fired: null }));
+    return v;
+  };
+  for (const e of events) {
+    if (e.type === "follow_up_scheduled") get(e.payload.follow_up_id).scheduled = e;
+    if (e.type === "follow_up_fired") get(e.payload.follow_up_id).fired = e;
+  }
+  return views;
+}
+
+/** "on time", "12 min late" or "3 min early" for a fired follow-up against its due time. */
+export function followUpTiming(dueAt: string, firedAt: string): string {
+  const minutes = Math.round((Date.parse(firedAt) - Date.parse(dueAt)) / 60_000);
+  if (Math.abs(minutes) < 1) return "on time";
+  const amount = Math.abs(minutes) >= 120 ? `${Math.round(Math.abs(minutes) / 60)} h` : `${Math.abs(minutes)} min`;
+  return minutes > 0 ? `${amount} late` : `${amount} early`;
 }
 
 export const ACTION_LABELS: Record<ActionArgs["action"], string> = {
@@ -114,7 +201,8 @@ export const EVENT_LABELS: Record<EventType, string> = {
   conversation_ended: "Conversation ended",
 };
 
-export function summarizeEvent(e: Event): string {
+/** One-line summary for timelines. Pass `followUps` so fired follow-ups can show their due time. */
+export function summarizeEvent(e: Event, followUps?: Map<string, FollowUpView>): string {
   switch (e.type) {
     case "user_message":
     case "agent_message":
@@ -122,9 +210,9 @@ export function summarizeEvent(e: Event): string {
     case "tool_call":
       return `${e.payload.tool}(${Object.values(e.payload.args).join(", ")})`;
     case "tool_result":
-      return e.payload.ok ? `ok · ${e.payload.latency_ms} ms` : `error: ${e.payload.error}`;
+      return e.payload.ok ? `ok · ${Math.round(e.payload.latency_ms)} ms` : `error: ${e.payload.error}`;
     case "model_call":
-      return `${e.payload.input_tokens}→${e.payload.output_tokens} tokens · ${e.payload.latency_ms} ms`;
+      return `${e.payload.input_tokens}→${e.payload.output_tokens} tokens · ${Math.round(e.payload.latency_ms)} ms`;
     case "action_proposed":
       return `${ACTION_LABELS[e.payload.intent.args.action]} · ${describeArgs(e.payload.intent.args)}`;
     case "policy_decision":
@@ -139,8 +227,18 @@ export function summarizeEvent(e: Event): string {
       return `${e.payload.error} (attempt ${e.payload.attempt})`;
     case "follow_up_scheduled":
       return `due ${formatDateTime(e.payload.due_at)} UTC`;
-    case "follow_up_fired":
-      return e.payload.follow_up_id;
+    case "follow_up_fired": {
+      const due = followUps?.get(e.payload.follow_up_id)?.scheduled?.payload.due_at;
+      return due ? `was due ${formatDateTime(due)} UTC · ${followUpTiming(due, e.at)}` : e.payload.follow_up_id;
+    }
+    case "verification_requested":
+      return e.payload.reason_codes.join(", ") || "identity check needed";
+    case "verification_completed":
+      return e.payload.verified
+        ? `verified${e.payload.customer_id ? ` · ${e.payload.customer_id}` : ""}`
+        : e.payload.attempts_remaining > 0
+          ? `not verified · ${e.payload.attempts_remaining} left`
+          : "not verified · locked";
     default:
       return "";
   }
