@@ -46,6 +46,7 @@ def test_full_suite_and_round_trip() -> None:
         json.loads((ROOT / "evals/scenario.schema.json").read_text())
         == Scenario.model_json_schema()
     )
+    assert len(scenarios) >= 150
 
 
 def test_override_add_and_replace(document: dict[str, Any]) -> None:
