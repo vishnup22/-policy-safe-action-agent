@@ -56,6 +56,19 @@ test("landing shows live numbers to a signed-in operator", async ({ page }) => {
   await expect(page.getByText("Live API").first()).toBeVisible();
 });
 
+// TODO(I4): enable once H3 (GET /api/policies/{policy_set}/diff) merges. Until then the live API 404s the diff route.
+test.skip("policies list and the v1 → v2 diff load from the API", async ({ page }) => {
+  const errors = watchErrors(page);
+  await signIn(page, "/policies");
+  const set = page.getByRole("region", { name: "larkspur-returns" });
+  await expect(set.getByText("Active")).toBeVisible();
+  await set.getByRole("link", { name: /^Compare / }).click();
+  await page.waitForURL(/\/policies\/larkspur-returns\/diff\?from=.+&to=.+/);
+  await expect(page.getByText(/couldn.t load|something went wrong/i)).toHaveCount(0);
+  await expect(page.getByRole("article", { name: /REFUND_WINDOW/ }).getByLabel("Changed fields")).toContainText("when.value");
+  expect(errors).toEqual([]);
+});
+
 test("a bad token is dropped and sends the user to login", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(() =>
