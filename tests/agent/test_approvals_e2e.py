@@ -1,4 +1,4 @@
-"""T6.1: approvals end-to-end across a restart, with policy re-checked at execution time."""
+"""Approvals end-to-end across a restart, with policy re-checked at execution time."""
 
 from __future__ import annotations
 

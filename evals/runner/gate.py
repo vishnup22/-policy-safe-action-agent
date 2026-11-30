@@ -1,4 +1,4 @@
-"""Policy-regression gate (T5.3): exit 1 if a report regresses against the baseline.
+"""Policy-regression gate: exit 1 if a report regresses against the baseline.
 
     uv run python -m evals.runner.gate evals/reports/<run>.json \
         [--baseline evals/baselines/regression.json] [--max-success-drop 0.05]

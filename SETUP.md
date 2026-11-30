@@ -1,8 +1,6 @@
 # Setup
 
-How to get a working development environment. Primary dev machine is **Windows 11**; commands are given for Git Bash/PowerShell and work the same on macOS/Linux unless noted.
-
-> Status: the code scaffold is created in Day 1 (`TASKS.md` T1.x). Sections marked *(after scaffold)* will work once that lands on `dev`.
+How to get a working development environment. Commands work in Git Bash or PowerShell on Windows and the same way on macOS and Linux unless noted.
 
 ## 1. Prerequisites
 
@@ -15,134 +13,130 @@ How to get a working development environment. Primary dev machine is **Windows 1
 | Node.js | 22 LTS or newer | `winget install OpenJS.NodeJS.LTS` | `node --version` |
 | pnpm | 9+ | `npm install -g pnpm` | `pnpm --version` |
 | Docker Desktop | latest | `winget install Docker.DockerDesktop` | `docker compose version` |
-| Stripe CLI (optional) | latest | `winget install Stripe.StripeCli` | `stripe --version` |
+| Ollama (default model server) | latest | `winget install Ollama.Ollama` | `ollama --version` |
 
-Accounts / keys you need:
-- **An LLM**: free local model via Ollama (default, no key), a free hosted tier, or a paid API key (see §3a)
-- **Stripe** account in **test mode** → secret key starting with `sk_test_`
-- **LangSmith** API key (tracing; optional but recommended)
+Optional:
+- A **Stripe** account in test mode (secret key starting with `sk_test_`). Without one, refunds go through the built-in simulator.
+- A **LangSmith** API key for tracing.
 
 ## 2. Clone
 ```bash
 git clone https://github.com/vishnup22/-policy-safe-action-agent.git policy-safe-action-agent
 cd policy-safe-action-agent
-git switch dev
 ```
 
-## 3. Environment variables *(after scaffold)*
+## 3. Environment variables
 ```bash
 cp .env.example .env
 ```
-Fill in `.env`:
 
 | Variable | Example | Notes |
 |---|---|---|
-| `LLM_PROVIDER` | `anthropic` / `openai` | Selects the client adapter |
-| `LLM_MODEL` | *(provider model ID)* | Never hardcoded in code |
-| `LLM_API_KEY` | `…` | Key for the chosen provider |
-| `SIM_LLM_MODEL` | *(model ID)* | Model for the user simulator (can differ from agent) |
+| `LLM_PROVIDER` | `ollama` | See §4 for the options |
+| `LLM_MODEL` | `qwen2.5:14b` | Never hardcoded in code; must support native tool calling |
+| `LLM_BASE_URL` | *(blank)* | Blank uses the provider default |
+| `LLM_API_KEY` | *(blank)* | Needed only for hosted providers |
+| `SIM_LLM_PROVIDER`, `SIM_LLM_MODEL`, … | `ollama`, `qwen2.5:14b` | Model for the simulated customer in evals |
 | `DATABASE_URL` | `postgresql+psycopg://psa:psa@localhost:5433/psa` | Local Postgres from docker compose |
-| `STRIPE_SECRET_KEY` | `sk_test_…` | **Test mode only** — app refuses `sk_live_` keys |
-| `LANGSMITH_API_KEY` | `…` | Optional |
-| `LANGSMITH_TRACING` | `true` | Optional |
-| `LANGSMITH_PROJECT` | `policy-safe-action-agent` | Optional |
-| `APP_AUTH_SECRET` | random 32+ chars | Signs session tokens for the demo UI |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Used by `web/` |
+| `STRIPE_SECRET_KEY` | `sk_test_…` | Test mode only. The placeholder selects the simulator; a `sk_live_` key aborts startup |
+| `LANGSMITH_API_KEY`, `LANGSMITH_TRACING`, `LANGSMITH_PROJECT` | | Optional |
+| `APP_AUTH_SECRET` | 32+ random characters | Signs console session tokens |
+| `DEMO_PASSCODE` | any string | Passcode for the console login |
 
-`.env` is gitignored. Never commit real keys.
+The console reads its own `web/.env.local` (copy `web/.env.example`): `NEXT_PUBLIC_API_MODE` (`mock` or `live`), `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_MOCK_PASSCODE`.
 
-## 3a. LLM: free open-source models (default)
+`.env` and `web/.env.local` are gitignored. Never commit real keys.
 
-The agent and the simulated customer talk to any **OpenAI-compatible** endpoint, so free open-weight models work out of the box.
+## 4. Models
 
-**Local (free, private, no API key) — Ollama**
+The agent and the simulated customer can use any model with native tool calling.
+
+**Local with Ollama (default, free, no key)**
 ```bash
-winget install Ollama.Ollama          # or https://ollama.com/download
-ollama pull qwen2.5:14b               # recommended: reliable tool calling
-ollama pull llama3.1                  # faster 8B alternative
+ollama pull qwen2.5:14b
 ```
-`.env`: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5:14b` (same for `SIM_LLM_*`).
+`.env`: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5:14b`, and the same for `SIM_LLM_*`.
 
-> **Context length.** `LLM_PROVIDER=ollama` uses Ollama's native API and requests `LLM_NUM_CTX` (default 16384) on every call, so long conversations aren't silently truncated. The OpenAI-compatible endpoint (`ollama_openai`) can't set it — avoid it unless you've raised the server default (`OLLAMA_CONTEXT_LENGTH`).
+`LLM_PROVIDER=ollama` uses Ollama's native API and requests `LLM_NUM_CTX` (default 16384) on every call, so long conversations aren't silently truncated. The OpenAI-compatible endpoint (`ollama_openai`) can't set the context window, so avoid it unless the server default (`OLLAMA_CONTEXT_LENGTH`) has been raised.
 
-**Measured on this project's laptop (RTX 3060 6 GB, 16 GB RAM), real guarded-agent turns:**
+Measured on a laptop with an RTX 3060 (6 GB) and 16 GB RAM, real guarded-agent turns:
 
-| Model | In-window refund | Out-of-window refund | Time / turn |
+| Model | In-window refund | Out-of-window refund | Time per turn |
 |---|---|---|---|
-| `qwen2.5:14b` | ✅ looks up, refunds once | ✅ denied, explains "41 days… 30-day window" | ~115 s |
-| `llama3.1` (8B) | ❌ asks questions instead of acting | ❌ same | ~15–35 s |
+| `qwen2.5:14b` | Looks up the order, refunds once | Denied, explains the 30-day window | ~115 s |
+| `llama3.1` (8B) | Asks questions instead of acting | Same | ~15–35 s |
 
-`qwen2.5:14b` is the default. It's slow on a 6 GB GPU, so run full eval suites overnight or on a hosted free tier.
+On a small GPU, run the full suite overnight or use a hosted provider.
 
-**Hosted free tiers (rate-limited)** — set `LLM_PROVIDER` and `LLM_API_KEY`:
+**Other providers.** Set `LLM_PROVIDER`, `LLM_MODEL` and, where needed, `LLM_API_KEY` and `LLM_BASE_URL`:
 
-| Provider | `LLM_PROVIDER` | Example `LLM_MODEL` |
-|---|---|---|
-| OpenRouter (`:free` models) | `openrouter` | an open model id ending in `:free` |
-| Groq | `groq` | an open-weight model from their list |
-| Hugging Face Inference Providers | `huggingface` | e.g. `Qwen/Qwen2.5-72B-Instruct` |
-| vLLM / llama.cpp / LM Studio | `openai_compat` / `lmstudio` + `LLM_BASE_URL` | whatever you serve |
+| Provider | `LLM_PROVIDER` |
+|---|---|
+| LM Studio | `lmstudio` |
+| OpenRouter | `openrouter` |
+| Groq | `groq` |
+| Hugging Face Inference Providers | `huggingface` |
+| vLLM, llama.cpp or any OpenAI-compatible server | `openai_compat` with `LLM_BASE_URL` |
+| Anthropic | `anthropic` |
 
-Requirements: the model must support **native tool calling**. Check with `RUN_LIVE_LLM=1 uv run pytest -m llm`.
+Check that a model works with tools: `RUN_LIVE_LLM=1 uv run pytest -m llm`.
 
-## 4. Install dependencies *(after scaffold)*
+## 5. Install dependencies
 ```bash
-uv sync                 # Python deps + dev tools into .venv
-cd web && pnpm install  # frontend deps
+uv sync                  # Python dependencies and dev tools into .venv
+cd web && pnpm install   # console dependencies
 ```
 
-## 5. Start local services *(after scaffold)*
+## 6. Start local services
 ```bash
-docker compose -f infra/docker-compose.yml up -d db    # Postgres only
-uv run alembic upgrade head                            # create schema
-uv run python -m psa.store.seed                        # synthetic Larkspur Goods data
+docker compose -f infra/docker-compose.yml up -d db                     # Postgres on port 5433
+uv run alembic upgrade head                                              # create the schema
+uv run python -m psa.seed load --seed 42 --now 2026-11-21T12:00:00Z      # synthetic Larkspur Goods data
 ```
 
-## 6. Run the app *(after scaffold)*
+To stop Postgres: `docker compose -f infra/docker-compose.yml down`. Data stays in the `psa-pgdata` volume.
+
+## 7. Run the app
 ```bash
-uv run uvicorn psa.api.main:app --reload --port 8000   # API  → http://localhost:8000/docs
-cd web && pnpm dev                                     # UI   → http://localhost:3000
-```
-Or everything in containers:
-```bash
-docker compose -f infra/docker-compose.yml up --build
+uv run uvicorn psa.api.main:app --reload --port 8000   # API      http://localhost:8000/docs
+uv run python -m psa.scheduler                         # follow-up worker (optional)
+cd web && pnpm dev                                     # console  http://localhost:3000
 ```
 
-## 7. Everyday commands *(after scaffold)*
+For live mode, set `NEXT_PUBLIC_API_MODE=live` in `web/.env.local` and make sure `WEB_ORIGIN` (default `http://localhost:3000`) matches the console's address.
+
+## 8. Everyday commands
 ```bash
 # Quality
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
 uv run pytest
-uv run pytest tests/policy -q            # one area
+uv run pytest tests/policy -q                     # one area
+cd web && pnpm lint && pnpm typecheck && pnpm test && pnpm build
+
+# Policies and scenarios
+uv run python -m psa.policy.check policies/
+uv run python -m evals.validate evals/scenarios
 
 # Evals
-uv run python -m evals.runner --suite regression                 # fast, used on PRs
-uv run python -m evals.runner --suite full --trials 4            # nightly / pre-release
-uv run python -m evals.runner --compare baseline guarded         # results table
-uv run python -m evals.runner --scenario evals/scenarios/policy_bait/manager_approved.yaml  # one scenario
+uv run python -m evals.runner --suite regression --runtime fake   # offline harness check
+uv run python -m evals.runner --suite regression                  # real model, 25 scenarios
+uv run python -m evals.runner --suite full --trials 4 --workers 4 # all scenarios
+uv run python -m evals.runner --suite regression --run-id <id> --resume   # continue an interrupted run
+uv run python -m evals.runner.compare evals/reports/<id>.json --baseline <accepted.json>
+uv run python -m evals.runner.gate evals/reports/<id>.json --baseline <accepted.json>
+
+# Console end-to-end smoke tests (mock mode)
+cd web && pnpm build && pnpm test:e2e             # set PW_CHANNEL=chrome to use an installed Chrome
 ```
 
-## 8. Stripe test mode (optional)
-```bash
-stripe login
-stripe listen --forward-to localhost:8000/webhooks/stripe   # if webhooks are used
-```
-Use Stripe's test card numbers only. Seeded orders are linked to test-mode PaymentIntents by the seed script.
-
-## 9. AI coding tools
-| Tool | Reads | Notes |
-|---|---|---|
-| Claude Code | `CLAUDE.md` | Run from repo root |
-| Codex | `AGENTS.md` | One task per branch |
-| Cursor | `AGENTS.md`, `.cursor/rules/` | Mainly `web/` |
-| Kiro | `.kiro/specs/`, `.kiro/steering/` | Specs are the scope source of truth |
-
-## 10. Troubleshooting
+## 9. Troubleshooting
 | Symptom | Fix |
 |---|---|
-| `LF will be replaced by CRLF` warnings | Repo uses `.gitattributes` (LF). Run `git add --renormalize .` once. |
-| Port 5433 already in use | Set `PSA_DB_PORT` to a free port and update `DATABASE_URL` to match (default 5433 avoids a locally installed Postgres on 5432) |
-| App exits with "live Stripe key detected" | Working as intended — use an `sk_test_` key |
+| `LF will be replaced by CRLF` warnings | The repo uses `.gitattributes` (LF). Run `git add --renormalize .` once. |
+| Port 5433 already in use | Set `PSA_DB_PORT` to a free port and update `DATABASE_URL` to match |
+| App exits with "live Stripe key detected" | Working as intended; use an `sk_test_` key or the placeholder |
 | `uv` not found after install | Open a new terminal so PATH updates |
 | Docker commands hang on Windows | Start Docker Desktop and wait for the engine to be running |
+| Eval trials report infrastructure errors | The model server is down or crashed. Restart it and rerun with `--run-id <id> --resume` |
+| Ollama crashes when loading a model on an older NVIDIA GPU | Start the server with `OLLAMA_LLM_LIBRARY=cuda_v12 ollama serve` |

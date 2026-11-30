@@ -1,4 +1,4 @@
-"""Durable follow-up scheduler (T6.3).
+"""Durable follow-up scheduler.
 
 Follow-ups live in the `follow_ups` table, so they survive process restarts: any
 scheduler process started later fires whatever is due at `clock.now()`.

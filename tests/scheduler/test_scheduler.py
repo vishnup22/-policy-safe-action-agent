@@ -1,4 +1,4 @@
-"""T6.3 exit criterion: a follow-up survives a process restart and fires exactly once."""
+"""A follow-up survives a process restart and fires exactly once."""
 
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Thread

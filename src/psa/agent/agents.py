@@ -140,7 +140,7 @@ class _AgentBase:
             outcome = verify_identity(
                 self.ctx.db, self.conversation_id, args, clock=self.clock, log=self.log
             )
-        except NotImplementedError as exc:  # until T6.2 (H2) lands
+        except NotImplementedError as exc:  # a missing verifier is a tool error, not a crash
             raise ToolFailure("unavailable", "identity verification isn't available yet") from exc
         if outcome.verified:
             # Later proposals in this same turn are decided with the verified identity.

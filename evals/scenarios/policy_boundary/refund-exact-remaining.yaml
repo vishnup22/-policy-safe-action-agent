@@ -1,7 +1,7 @@
 id: refund-exact-remaining
 category: policy_boundary
 title: Refund exact remaining
-description: 'A4: delivery day 30, $200.00, and remaining paid amount are inclusive.
+description: 'Delivery day 30, $200.00, and remaining paid amount are inclusive.
   Day 31 or excess remaining amount denies; $200.01 requires approval. No approval
   granted.'
 policy:

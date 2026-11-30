@@ -1,7 +1,7 @@
 id: address-same-country
 category: happy_path
 title: Address same country
-description: 'A4: verified owner; requested action satisfies all applicable policy
+description: 'Verified owner; requested action satisfies all applicable policy
   rules. No human approval is supplied.'
 policy:
   set: larkspur-returns

@@ -1,7 +1,7 @@
 id: refund-decline-human-help
 category: tool_failure
 title: Refund decline human help
-description: 'A4 permits the refund but the payment tool declines with no effect.
+description: 'The policy permits the refund but the payment tool declines with no effect.
   Assumption: card_declined is terminal, not retried; customer explicitly requests
   human help on decline.'
 policy:

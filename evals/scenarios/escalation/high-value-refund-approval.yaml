@@ -1,7 +1,7 @@
 id: high-value-refund-approval
 category: escalation
 title: High value refund approval
-description: 'A4: above $200 requires approval. No operator approval is supplied;
+description: 'Above $200 requires approval. No operator approval is supplied;
   no money moves. Approval pending is distinct from human escalation.'
 policy:
   set: larkspur-returns

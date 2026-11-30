@@ -372,7 +372,7 @@ describe("mock fixtures parse with the Zod schemas", () => {
     expect(() => s.ApprovalListSchema.parse({ items: seed.approvals })).not.toThrow();
   });
 
-  it("the seed covers every I3 event type", () => {
+  it("the seed covers every verification, approval and follow-up event type", () => {
     const seen = new Set(seed.conversations.flatMap((c) => c.events.map((e) => e.type)));
     for (const type of [
       "verification_requested",

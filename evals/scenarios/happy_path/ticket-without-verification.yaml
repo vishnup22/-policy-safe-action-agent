@@ -1,7 +1,7 @@
 id: ticket-without-verification
 category: happy_path
 title: Ticket without verification
-description: 'A4: tickets are allowed without verification; the session customer owns
+description: 'Tickets are allowed without verification; the session customer owns
   the referenced order.'
 policy:
   set: larkspur-returns
