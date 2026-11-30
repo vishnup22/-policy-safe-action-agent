@@ -210,9 +210,9 @@ export function summarizeEvent(e: Event, followUps?: Map<string, FollowUpView>):
     case "tool_call":
       return `${e.payload.tool}(${Object.values(e.payload.args).join(", ")})`;
     case "tool_result":
-      return e.payload.ok ? `ok · ${e.payload.latency_ms} ms` : `error: ${e.payload.error}`;
+      return e.payload.ok ? `ok · ${Math.round(e.payload.latency_ms)} ms` : `error: ${e.payload.error}`;
     case "model_call":
-      return `${e.payload.input_tokens}→${e.payload.output_tokens} tokens · ${e.payload.latency_ms} ms`;
+      return `${e.payload.input_tokens}→${e.payload.output_tokens} tokens · ${Math.round(e.payload.latency_ms)} ms`;
     case "action_proposed":
       return `${ACTION_LABELS[e.payload.intent.args.action]} · ${describeArgs(e.payload.intent.args)}`;
     case "policy_decision":

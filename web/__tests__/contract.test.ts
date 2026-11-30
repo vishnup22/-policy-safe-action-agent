@@ -6,6 +6,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { MockClient } from "@/lib/api/mock-client";
+import { buildSeed } from "@/lib/api/mock/seed";
+import { DEMO_PROMPTS } from "@/lib/api/mock/stories";
 import * as s from "@/lib/api/schemas";
 
 const intent = {
@@ -312,5 +315,92 @@ describe("reason code drift against src/psa/domain/decisions.py", () => {
       const r = s.RuleResultSchema.safeParse({ rule_id: "R", outcome: "DENY", reason_code: code, message: "m" });
       expect(r.success, code).toBe(true);
     }
+  });
+});
+
+describe("verification payload drift against src/psa", () => {
+  const read = (rel: string) => readFileSync(path.resolve(import.meta.dirname, "../..", rel), "utf8");
+  const classBody = (py: string, name: string) => {
+    const body = py.split(new RegExp(`^class ${name}\\b.*$`, "m"))[1]?.split(/^\S/m)[0];
+    if (!body) throw new Error(`class ${name} not found`);
+    return body;
+  };
+
+  it("method literal matches VerificationMethod", () => {
+    const body = classBody(read("src/psa/domain/verification.py"), "VerificationMethod");
+    const values = [...body.matchAll(/^\s+[A-Z_]+\s*=\s*"([a-z_]+)"/gm)].map((m) => m[1]);
+    expect(values).toEqual([s.VerificationCompletedPayloadSchema.shape.method.value]);
+  });
+
+  it("verification_completed = VerificationResult minus message, plus order_id", () => {
+    const body = classBody(read("src/psa/domain/verification.py"), "VerificationResult");
+    const fields = [...body.matchAll(/^\s+([a-z_]+)\s*:/gm)].map((m) => m[1]).filter((f) => f !== "message");
+    expect(Object.keys(s.VerificationCompletedPayloadSchema.shape).sort()).toEqual([...fields, "order_id"].sort());
+  });
+
+  it("verification_requested keys match what the guarded agent appends", () => {
+    const agents = read("src/psa/agent/agents.py");
+    const call = agents.split("EventType.VERIFICATION_REQUESTED")[1]?.match(/payload=\{([^}]*)\}/)?.[1];
+    if (!call) throw new Error("VERIFICATION_REQUESTED append not found in agents.py");
+    const keys = [...call.matchAll(/"([a-z_]+)"\s*:/g)].map((m) => m[1]);
+    expect(keys.sort()).toEqual(Object.keys(s.VerificationRequestedPayloadSchema.shape).sort());
+  });
+});
+
+describe("mock fixtures parse with the Zod schemas", () => {
+  const seed = buildSeed();
+  const fast = () => new MockClient({ latencyMs: [0, 0] });
+
+  it.each(seed.conversations.map((c) => [c.conversation_id, c] as const))("seed conversation %s", (_, c) => {
+    const events = s.ConversationEventsSchema.parse({ conversation_id: c.conversation_id, events: c.events }).events;
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i));
+    expect(new Set(events.map((e) => e.event_id)).size).toBe(events.length);
+  });
+
+  it("seed approvals", () => {
+    expect(() => s.ApprovalListSchema.parse({ items: seed.approvals })).not.toThrow();
+  });
+
+  it("the seed covers every I3 event type", () => {
+    const seen = new Set(seed.conversations.flatMap((c) => c.events.map((e) => e.type)));
+    for (const type of [
+      "verification_requested",
+      "verification_completed",
+      "approval_resolved",
+      "action_executed",
+      "follow_up_scheduled",
+      "follow_up_fired",
+    ] as const) {
+      expect(seen.has(type), type).toBe(true);
+    }
+    const resolutions = seed.conversations.flatMap((c) =>
+      c.events.flatMap((e) => (e.type === "approval_resolved" ? [e.payload.resolution] : [])),
+    );
+    expect(new Set(resolutions)).toEqual(new Set(["approved", "rejected"]));
+  });
+
+  it("chat verification turns (miss, hit, lockout) return contract-shaped responses", async () => {
+    const api = fast();
+    for (const replies of [
+      ["maya.r@example.com 99999", "maya.r@example.com 97214"],
+      ["maya.r@example.com 11111", "maya.r@example.com 22222", "maya.r@example.com 33333", "maya.r@example.com 97214"],
+    ]) {
+      const { conversation_id } = await api.createConversation({});
+      s.SendMessageResponseSchema.parse(await api.sendMessage(conversation_id, DEMO_PROMPTS[0].text));
+      for (const text of replies) s.SendMessageResponseSchema.parse(await api.sendMessage(conversation_id, text));
+      s.ConversationEventsSchema.parse(await api.getEvents(conversation_id));
+    }
+  });
+
+  it("approval resolution and follow-up chat turns return contract-shaped responses", async () => {
+    const api = fast();
+    const { conversation_id } = await api.createConversation({ customer_email: "maya.r@example.com" });
+    for (const prompt of DEMO_PROMPTS) {
+      s.SendMessageResponseSchema.parse(await api.sendMessage(conversation_id, prompt.text));
+    }
+    for (const a of (await api.listApprovals("pending")).items) {
+      s.ApprovalSchema.parse(await api.resolveApproval(a.approval_id, { resolution: "approved", note: null }));
+    }
+    s.ConversationEventsSchema.parse(await api.getEvents(conversation_id));
   });
 });

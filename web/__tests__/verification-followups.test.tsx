@@ -156,6 +156,14 @@ describe("event helpers", () => {
     expect(summarizeEvent(hit)).toBe("verified · cus_k2m9x1");
   });
 
+  it("rounds the fractional latencies the live API reports", () => {
+    const base = { event_id: "evt_a1b2c3d4", conversation_id: "c", seq: 1, at: "2026-11-29T23:54:57Z", policy_version: null };
+    const model = { ...base, type: "model_call", payload: { model: "m", input_tokens: 2268, output_tokens: 105, latency_ms: 72627.14, cost_usd: 0 } } as Event;
+    const tool = { ...base, type: "tool_result", payload: { call_id: "c1", ok: true, result: {}, error: null, latency_ms: 234.08 } } as Event;
+    expect(summarizeEvent(model)).toBe("2268→105 tokens · 72627 ms");
+    expect(summarizeEvent(tool)).toBe("ok · 234 ms");
+  });
+
   it("turnItems interleaves action cards and notices in log order", () => {
     const items = turnItems(byStory("verified_refund").events);
     expect(items.map((i) => (i.kind === "action" ? `action:${i.view.decision?.outcome}` : i.event.type))).toEqual([
