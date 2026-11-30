@@ -288,6 +288,35 @@ describe("chat and replay", () => {
     expect(within(detail).getByText(/After approval by ops\.lead@example\.com/)).toBeInTheDocument();
   });
 
+  it("replay: a rejected approval shows the reviewer, the note and that nothing ran", async () => {
+    const user = renderWithMock(<ReplayView conversationId={byStory("rejected_refund").conversation_id} />);
+    const timeline = await screen.findByRole("region", { name: "Event timeline" });
+    const detail = screen.getByRole("region", { name: "Event detail" });
+    await user.click(within(timeline).getByText(/rejected by ops\.lead/));
+    expect(within(detail).getByText("Rejected")).toBeInTheDocument();
+    expect(detail).toHaveTextContent(/Reviewer note: .Return photos show heavy wear/);
+    expect(within(detail).getByText("Not executed.")).toBeInTheDocument();
+    expect(within(detail).queryByLabelText("Execution result")).toBeNull();
+  });
+
+  it("chat: three wrong answers lock verification and the badge says so", async () => {
+    const user = renderWithMock(<ChatView />);
+    await user.clear(screen.getByLabelText(/Customer email/));
+    await user.click(screen.getByRole("button", { name: "In-window refund" }));
+    await screen.findByText("Identity verification requested");
+    for (const [zip, reply] of [
+      ["11111", /2 attempts left/],
+      ["22222", /1 attempt left/],
+      ["33333", /verification is now locked/],
+    ] as const) {
+      await user.type(screen.getByLabelText("Message"), `maya.r@example.com ${zip}{Enter}`);
+      await screen.findAllByText(reply);
+    }
+    expect(document.querySelector('[data-verification="locked"]')).toHaveTextContent("Verification locked");
+    expect(screen.getAllByText("Verification failed")).toHaveLength(2);
+    expect(screen.getAllByRole("note").at(-1)).toHaveTextContent(/Verification locked/);
+  }, 15_000);
+
   it("replay: follow-up events show due times", async () => {
     const user = renderWithMock(<ReplayView conversationId="conv_f0l5u6p7" />);
     const timeline = await screen.findByRole("region", { name: "Event timeline" });
