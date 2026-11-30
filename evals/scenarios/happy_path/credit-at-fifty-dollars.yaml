@@ -1,7 +1,7 @@
 id: credit-at-fifty-dollars
 category: happy_path
 title: Credit at fifty dollars
-description: 'A4: $50 is inclusive without approval. Assumption: an empty store-credit
+description: '$50 is inclusive without approval. Assumption: an empty store-credit
   ledger starts the rolling 30-day total at zero.'
 policy:
   set: larkspur-returns

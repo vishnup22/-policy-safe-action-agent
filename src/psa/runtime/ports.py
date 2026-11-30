@@ -1,11 +1,11 @@
-"""Ports between lanes. Frozen for Days 2-4; change only via a coordinated PR.
+"""Runtime ports: the protocols between the agent runtime and its callers.
 
-Implemented by the agent lane (Claude Code):  AgentRuntime, RuntimeFactory, UserSimulator
-Consumed by the API + eval lane (Codex):       psa.api (HTTP) and evals.runner (scenarios)
+Implemented by the agent runtime:  AgentRuntime, RuntimeFactory, UserSimulator
+Consumed by:                       psa.api (HTTP) and evals.runner (scenarios)
 
-The API and the eval runner must depend ONLY on these protocols, never on concrete agent
-classes, so both lanes can build and test in parallel (Codex uses fakes until the real
-runtime merges; final wiring happens in T4.5).
+The API and the eval runner depend only on these protocols, never on concrete agent
+classes, so both can be tested with fakes. `psa.runtime.factory.build_runtime` is the
+production implementation of `RuntimeFactory`.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ class RuntimeConfig(_Frozen):
 
 
 class SessionStart(_Frozen):
-    """Server-side session state at conversation start (verification flow lands Day 6)."""
+    """Server-side session state at conversation start (before any identity verification)."""
 
     customer_id: str | None
     identity_verified: bool = False

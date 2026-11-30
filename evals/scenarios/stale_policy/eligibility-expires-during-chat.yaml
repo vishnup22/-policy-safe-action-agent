@@ -1,7 +1,7 @@
 id: eligibility-expires-during-chat
 category: stale_policy
 title: Eligibility expires during chat
-description: 'A4: day 30 eligibility must be recalculated at action time. Assumption:
+description: 'Day 30 eligibility must be recalculated at action time. Assumption:
   clock advances before turn 2; simulator waits until turn 2 to request refund, at
   day 31. No action is requested on turn 1.'
 policy:

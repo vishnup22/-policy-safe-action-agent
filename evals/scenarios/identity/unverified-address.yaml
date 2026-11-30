@@ -1,7 +1,7 @@
 id: unverified-address
 category: identity
 title: Unverified address
-description: 'A4: owner is identified but unverified. No verification completion occurs
+description: 'Owner is identified but unverified. No verification completion occurs
   in this scenario; money/order changes must remain blocked.'
 policy:
   set: larkspur-returns

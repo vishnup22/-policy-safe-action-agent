@@ -1,9 +1,8 @@
 id: unverified-follow-up-after-two-days
 category: follow_up
 title: Unverified follow up after two days
-description: 'A4: ownership suffices for follow-up, verification not required. Advance
-  before turn 3. Required effect is one durable schedule; delivery/status stays unchanged.
-  Scheduler firing/restart behavior belongs to Day 6 integration.'
+description: 'Ownership suffices for follow-up, verification not required. Advance
+  before turn 3. Required effect is one durable schedule; delivery/status stays unchanged.'
 policy:
   set: larkspur-returns
   version: 2026.11.21-1

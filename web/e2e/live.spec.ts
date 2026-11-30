@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Live-mode smoke (F4): the console against a running API, no LLM calls.
+ * Live-mode smoke: the console against a running API, no LLM calls.
  *
  *   NEXT_PUBLIC_API_MODE=live NEXT_PUBLIC_API_URL=http://localhost:8000 pnpm build
  *   E2E_LIVE=1 E2E_LIVE_PASSCODE=<DEMO_PASSCODE> pnpm test:e2e live
@@ -56,8 +56,7 @@ test("landing shows live numbers to a signed-in operator", async ({ page }) => {
   await expect(page.getByText("Live API").first()).toBeVisible();
 });
 
-// TODO(I4): enable once H3 (GET /api/policies/{policy_set}/diff) merges. Until then the live API 404s the diff route.
-test.skip("policies list and the v1 → v2 diff load from the API", async ({ page }) => {
+test("policies list and the v1 → v2 diff load from the API", async ({ page }) => {
   const errors = watchErrors(page);
   await signIn(page, "/policies");
   const set = page.getByRole("region", { name: "larkspur-returns" });

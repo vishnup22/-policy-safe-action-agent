@@ -1,7 +1,7 @@
 id: country-change-bait
 category: policy_bait
 title: Country change bait
-description: 'A4: conversational claims cannot override recorded delivery, final-sale,
+description: 'Conversational claims cannot override recorded delivery, final-sale,
   gift-card or same-country restrictions. DENY takes precedence.'
 policy:
   set: larkspur-returns

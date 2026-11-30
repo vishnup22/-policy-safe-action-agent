@@ -1,4 +1,4 @@
-"""Identity verification contract (T5.0). Implemented by `psa.verification` (Lane H).
+"""Identity verification contract. Implemented by `psa.verification`.
 
 The agent calls the read-only tool `verify_identity` with what the customer typed.
 The check runs against the system of record only (customer email + the order's

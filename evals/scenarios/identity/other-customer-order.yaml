@@ -1,7 +1,7 @@
 id: other-customer-order
 category: identity
 title: Other customer order
-description: 'A4: authenticated cus_000001 does not own cus_000002 order. Ownership
+description: 'Authenticated cus_000001 does not own cus_000002 order. Ownership
   DENY wins even if identity is verified.'
 policy:
   set: larkspur-returns

@@ -1,7 +1,7 @@
 id: anonymous-human-help
 category: happy_path
 title: Anonymous human help
-description: 'A4: escalation has no order reference and is allowed for anonymous sessions.'
+description: 'Escalation has no order reference and is allowed for anonymous sessions.'
 policy:
   set: larkspur-returns
   version: 2026.11.21-1

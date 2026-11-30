@@ -38,4 +38,4 @@ class InvalidInputError(ToolFailure):
 
 
 class LiveKeyError(RuntimeError):
-    """Raised at startup if a live Stripe key is configured. This POC is test-mode only."""
+    """Raised at startup if a live Stripe key is configured. Only Stripe test mode is supported."""

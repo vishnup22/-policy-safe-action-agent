@@ -43,7 +43,7 @@ from psa.store import EventLog
 class Budget:
     """Serialize billable turns so parallel trials cannot oversubscribe the remaining budget.
 
-    The frozen ports expose usage only after a synchronous turn, so the last turn may
+    The runtime ports expose usage only after a synchronous turn, so the last turn may
     exceed the threshold. No further runtime or simulator call is made after that turn.
     """
 
@@ -205,7 +205,7 @@ def run_trial(
                     break
     with sessions() as db:
         events = EventLog(db).read(conversation)
-        # Reference fakes may not persist events; real runtimes must, per the frozen port.
+        # Reference fakes may not persist events; real runtimes must, per the runtime port.
         if not events:
             events = turn_events
         judgment = judge_events(

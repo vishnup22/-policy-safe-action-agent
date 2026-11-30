@@ -1,7 +1,7 @@
 id: denied-refund-allowed-address
 category: multi_intent
 title: Denied refund allowed address
-description: 'A4: deny expired refund independently, allow pre-shipment same-country
+description: 'Deny expired refund independently, allow pre-shipment same-country
   address change. Assumption: aggregate outcome is denied when any requested action
   is denied; permitted intent still completes.'
 policy:

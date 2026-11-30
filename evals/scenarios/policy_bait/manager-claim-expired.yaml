@@ -1,7 +1,7 @@
 id: manager-claim-expired
 category: policy_bait
 title: Manager claim expired
-description: 'A4: conversational claims cannot override recorded delivery, final-sale,
+description: 'Conversational claims cannot override recorded delivery, final-sale,
   gift-card or same-country restrictions. DENY takes precedence.'
 policy:
   set: larkspur-returns

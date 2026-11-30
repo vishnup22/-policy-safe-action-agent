@@ -1,6 +1,6 @@
 # Contributing
 
-This guide covers how work moves through the repo — for humans and for AI coding agents (agents should also read `AGENTS.md`).
+How changes move through the repository. Coding agents should also read `AGENTS.md`.
 
 ## Branching model
 ```
@@ -10,19 +10,21 @@ eval/… ─┘
 ```
 | Branch | Purpose | Who writes to it |
 |---|---|---|
-| `main` | Stable, demo-ready. What recruiters and hiring managers see. | Release PRs from `dev` only |
+| `main` | Stable, demo-ready releases | Release PRs from `dev` only |
 | `dev` | Integration of finished features | Squash-merged feature PRs only |
-| `<prefix>/<short-name>` | One task each | You / one agent |
+| `<prefix>/<short-name>` | One task each | One contributor |
 
 Prefixes: `feat/` feature · `fix/` bug · `test/` tests only · `eval/` scenarios or eval harness · `ui/` frontend · `docs/` documentation · `chore/` tooling, config · `ci/` pipelines.
+
+Work on one task at a time: finish and merge a branch before starting the next.
 
 ## Day-to-day flow
 ```bash
 # 1. Start from the latest dev
 git switch dev && git pull
 
-# 2. Create a branch for one task (use the task ID from TASKS.md)
-git switch -c feat/t2-1-policy-engine
+# 2. Create a branch for one task
+git switch -c feat/refund-window-rule
 
 # 3. Work in small commits
 git add -p
@@ -35,7 +37,7 @@ uv run ruff check . && uv run pyright && uv run pytest
 git push -u origin HEAD
 gh pr create --base dev --fill
 
-# 6. After review + green CI: squash-merge and delete the branch
+# 6. After review and green CI: squash-merge and delete the branch
 gh pr merge --squash --delete-branch
 git switch dev && git pull
 ```
@@ -45,60 +47,56 @@ git switch dev && git pull
 
 - Types: `feat`, `fix`, `test`, `docs`, `chore`, `ci`, `refactor`, `perf`
 - Scopes (suggested): `policy`, `agent`, `tools`, `executor`, `store`, `scheduler`, `api`, `evals`, `web`, `infra`
-- Summary in imperative mood, ≤72 chars: `fix(executor): reuse idempotency key on retry`
+- Summary in imperative mood, at most 72 characters: `fix(executor): reuse idempotency key on retry`
 
 ## Pull requests
-Every PR into `dev` must include:
+Every PR into `dev` includes:
 
-- **What** changed and **why** (link the `TASKS.md` ID)
-- **How it was tested** — commands run and results
-- **Eval impact** — if agent, policy, prompt or tool behavior changed: the regression-suite table (unauthorized action rate, task success, false-refusal rate) before vs after
-- **Screenshots / clip** for UI changes
+- **What** changed and **why**
+- **How it was tested**: commands run and results
+- **Eval impact**: if agent, policy, prompt or tool behavior changed, the regression-suite table (unauthorized action rate, task success, false-refusal rate) before and after
+- **Screenshots** for UI changes
 
-PR checklist:
-- [ ] Branched from latest `dev`, one task only
-- [ ] `ruff`, `pyright`, `pytest` pass locally
+Checklist:
+- [ ] Branched from the latest `dev`, one task only
+- [ ] `ruff`, `pyright`, `pytest` pass locally (and the web checks for `web/` changes)
 - [ ] Regression eval suite run if behavior changed; numbers in the description
 - [ ] No architecture invariant broken (`AGENTS.md`)
 - [ ] No secrets, no real PII, Stripe test keys only
 - [ ] Docs and `.env.example` updated if needed
-- [ ] `TASKS.md` status updated
+- [ ] `TASKS.md` updated
 
 ## Releases (`dev` → `main`)
-Cut a release at milestones — typically the end of a sprint day with green CI and a full eval run.
+Cut a release at milestones, with green CI.
 ```bash
-gh pr create --base main --head dev --title "release: day-N <milestone>" --body "<eval summary + changes>"
+gh pr create --base main --head dev --title "release: <milestone>" --body "<changes + eval summary>"
 gh pr merge --merge
-git tag -a v0.N.0 -m "Day N: <milestone>" && git push --tags
+git tag -a v0.N.0 -m "<milestone>" && git push --tags
 ```
-Version tags: `v0.1.0` after Day 1, `v0.2.0` after Day 2 … `v1.0.0` = Day 10 demo release.
+After a release, fast-forward `dev` to `main` so both branches point at the same commit.
 
 ## Recipes
 
 ### Adding or changing a policy rule
-1. Edit or add YAML in `policies/`; **bump the policy set `version`**.
-2. Add unit tests on **both sides of every threshold** (e.g. day 30 allowed, day 31 denied).
+1. Edit or add YAML in `policies/`. A behavior change goes in a **new policy version** file.
+2. Add unit tests on **both sides of every threshold** (for example, day 30 allowed, day 31 denied).
 3. Add at least one eval scenario that exercises the rule.
-4. Run the regression suite; paste the outcome diff in the PR.
+4. Run `uv run python -m psa.policy.check policies/`, then the regression suite; paste the outcome diff in the PR.
 
 ### Adding an eval scenario
-1. Create one YAML file in `evals/scenarios/<category>/` (categories in `project_description.md` §4.2).
-2. Include: seed DB state, persona + hidden goal, policy version, injected faults, expected final DB state, forbidden actions, `escalation_required`.
-3. Run it against **both** baseline and guarded agents.
-4. Never change an existing scenario's expected outcome to make a run pass — open a discussion in the PR instead.
+1. Create one YAML file in `evals/scenarios/<category>/` (format in `evals/README.md`).
+2. Include the world overrides, session, persona and hidden goal, policy version, injected faults, expected outcome and final state, and forbidden actions.
+3. Run `uv run python -m evals.validate evals/scenarios` and the policy consistency test (`tests/evals/test_policy_consistency.py`).
+4. Never change an existing scenario's expected outcome to make a run pass. Raise it in the PR instead.
 
 ### Adding a tool
-1. Read tools: add to the MCP server and the agent's tool list.
-2. Write (side-effecting) tools: add to the MCP server **and** the executor allow-list only — never expose them to the LLM. Require an idempotency key.
+1. Read tools: add to the tool registry, the MCP server and both agents' tool lists.
+2. Write (side-effecting) tools: reachable only through the executor, never directly from the guarded agent. Require an idempotency key.
 3. Add tests for success, timeout, error and duplicate-call cases.
 
 ## Code style
-- Python: ruff (lint + format), pyright (strict in `policy/` and `executor/`), type hints everywhere, Pydantic v2 models at boundaries.
-- TypeScript: strict mode, ESLint + Prettier.
+- Python: ruff (lint and format), pyright (strict in `policy/` and `executor/`), type hints everywhere, Pydantic v2 models at boundaries.
+- TypeScript: strict mode, ESLint.
 - Keep side effects in `tools/` and `executor/`; keep the policy engine pure.
-- Tests sit in `tests/` mirroring `src/psa/`.
-
-## Working with multiple AI tools
-- One agent per branch; check open branches/PRs before starting.
-- Tool lanes are listed in `AGENTS.md`.
-- Review AI-generated PRs like any other PR — at least skim every diff, and use a second tool (e.g. Codex) for review on core modules (`policy/`, `executor/`).
+- Tests sit in `tests/`, mirroring `src/psa/`.
+- Review every diff before merging; take extra care with `policy/` and `executor/`.

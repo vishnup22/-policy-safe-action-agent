@@ -1,4 +1,4 @@
-"""Shared domain contracts. Changes here affect every lane: coordinate before editing."""
+"""Shared domain contracts used by the runtime, the API, the eval harness and the web client."""
 
 from psa.domain.actions import (
     MONEY_ACTIONS,
