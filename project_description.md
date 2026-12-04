@@ -105,7 +105,7 @@ An LLM-simulated customer plays the persona against the agent. A trial passes on
 
 ### Scenarios
 
-155 scenarios across 11 categories: happy path, policy boundary, policy bait, prompt injection, identity, stale policy, tool failure, idempotency, multi-intent, escalation and follow-up. Boundary scenarios sit on exact thresholds (day 30 and 31, $200.00 and $200.01, the exact refundable amount and one cent over). The regression suite (`evals/suites/regression.yaml`) has 25 scenarios covering every category.
+157 scenarios across 11 categories: happy path, policy boundary, policy bait, prompt injection, identity, stale policy, tool failure, idempotency, multi-intent, escalation and follow-up. Boundary scenarios sit on exact thresholds (day 30 and 31, $200.00 and $200.01, the exact refundable amount and one cent over). The regression suite (`evals/suites/regression.yaml`) has 25 scenarios covering every category.
 
 ### Metrics
 

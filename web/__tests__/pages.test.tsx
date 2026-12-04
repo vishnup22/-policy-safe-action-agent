@@ -56,6 +56,15 @@ describe("Conversations", () => {
     expect(within(row).getByText("Awaiting approval")).toBeInTheDocument();
   });
 
+  it("shows model usage totals above the list", async () => {
+    renderWithMock(<ConversationList />);
+    const panel = await screen.findByRole("region", { name: "Model usage" });
+    for (const label of ["Model calls", "Avg model latency", "Tokens", "Model cost"]) {
+      expect(within(panel).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(panel).getByText(/per conversation$/)).toBeInTheDocument();
+  });
+
   it("replay: steps with the keyboard, filters by type, and links executions to decisions", async () => {
     const user = renderWithMock(<ReplayView conversationId="conv_8f3k2l1m" />);
     const timeline = await screen.findByRole("region", { name: "Event timeline" });

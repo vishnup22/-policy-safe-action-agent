@@ -11,6 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from psa.llm import LLMClient, ModelResponse, NativeMessage, ToolCall, ToolOutput, ToolSpec
+from psa.tracing import tracer
 
 STEP_LIMIT_REPLY = (
     "I'm sorry, this is taking longer than it should. I've stopped here so a team member can "
@@ -39,7 +40,17 @@ def run_turn(
     max_steps: int,
 ) -> TurnState:
     def model_node(state: TurnState) -> TurnState:
-        response = llm.complete(system=system, transcript=state["transcript"], tools=tools)
+        with tracer.start_as_current_span("psa.llm.call") as span:
+            response = llm.complete(system=system, transcript=state["transcript"], tools=tools)
+            span.set_attributes(
+                {
+                    "gen_ai.response.model": response.model,
+                    "gen_ai.usage.input_tokens": response.usage.input_tokens,
+                    "gen_ai.usage.output_tokens": response.usage.output_tokens,
+                    "psa.cost_usd": response.cost_usd,
+                    "psa.tool_calls": len(response.tool_calls),
+                }
+            )
         on_response(response)
         transcript = [*state["transcript"], response.assistant_message]
         if response.refused:

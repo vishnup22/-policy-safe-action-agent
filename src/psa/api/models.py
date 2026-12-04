@@ -30,6 +30,14 @@ class ConversationCreated(Model):
     started_at: datetime
 
 
+class Usage(Model):
+    model_calls: int
+    input_tokens: int
+    output_tokens: int
+    model_latency_ms: float
+    cost_usd: float
+
+
 class ConversationSummary(ConversationCreated):
     last_event_at: datetime
     customer_id: str | None
@@ -37,6 +45,7 @@ class ConversationSummary(ConversationCreated):
     message_count: int
     actions_executed: int
     actions_blocked: int
+    usage: Usage
 
 
 class Conversations(Model):

@@ -25,6 +25,9 @@ from psa.runtime.ports import (
 from psa.store import CommerceRepo, EventLog, UnknownConversationError, transaction
 from psa.store.models import ConversationRow, LLMTranscriptRow
 from psa.tools import FaultInjector, PaymentsGateway, ToolContext
+from psa.tools.faults import FaultInjectingPayments
+from psa.tracing import tracer
+from psa.usage import turn_metrics
 
 LLM_ERROR_REPLY = (
     "I'm sorry, I'm having trouble right now. Please try again in a moment, or I can connect "
@@ -48,10 +51,10 @@ class PolicySafeRuntime:
         self._sessions = sessions
         self._clock = clock
         self._llm = llm
-        self._payments = payments
         self._registry = registry
         self._executor = executor or Executor(clock)
         self._faults = FaultInjector(config.faults)
+        self._payments = FaultInjectingPayments(payments, self._faults)
         registry.get(config.policy_set, config.policy_version)  # fail fast on bad version
 
     # ------------------------------------------------------------------ AgentRuntime
@@ -86,6 +89,15 @@ class PolicySafeRuntime:
         return conversation_id
 
     def handle_user_message(self, conversation_id: str, text: str) -> TurnResult:
+        with tracer.start_as_current_span("psa.turn", attributes=self._span_attributes()) as span:
+            span.set_attribute("psa.conversation_id", conversation_id)
+            result = self._handle_user_message(conversation_id, text)
+            span.set_attributes(turn_metrics(result.events))
+            if result.infrastructure_error:
+                span.set_attribute("psa.infrastructure_error", result.infrastructure_error)
+            return result
+
+    def _handle_user_message(self, conversation_id: str, text: str) -> TurnResult:
         with transaction(self._sessions) as db:
             row, transcript_row, log, first_seq = self._open(db, conversation_id)
             log.append(
@@ -152,6 +164,12 @@ class PolicySafeRuntime:
         return TurnResult(conversation_id=conversation_id, reply_text=reply, events=tuple(events))
 
     # ------------------------------------------------------------------ internals
+
+    def _span_attributes(self) -> dict[str, str]:
+        return {
+            "psa.system": self._config.system.value,
+            "psa.policy_version": self._config.policy_version,
+        }
 
     def _policy(self) -> PolicySet:
         return self._registry.get(self._config.policy_set, self._config.policy_version)

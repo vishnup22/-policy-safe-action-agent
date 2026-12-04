@@ -68,6 +68,7 @@ describe("docs/contracts/api.md examples", () => {
             message_count: 8,
             actions_executed: 1,
             actions_blocked: 2,
+            usage: { model_calls: 6, input_tokens: 14200, output_tokens: 610, model_latency_ms: 8400.5, cost_usd: 0 },
           },
         ],
         next_cursor: null,

@@ -1,9 +1,11 @@
 """Load a synthetic world in the caller's transaction; never silently overwrite data."""
 
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from psa.seed import World
 from psa.store import CommerceRepo
+from psa.store.models import CustomerRow
 
 
 def load_world(world: World, session: Session) -> None:
@@ -14,3 +16,11 @@ def load_world(world: World, session: Session) -> None:
         repo.add_order(order)
     for shipment in world.shipments:
         repo.add_shipment(shipment)
+
+
+def load_world_if_empty(world: World, session: Session) -> bool:
+    """Load the world only into a database with no customers. Returns whether it loaded."""
+    if session.scalar(select(exists().select_from(CustomerRow))):
+        return False
+    load_world(world, session)
+    return True

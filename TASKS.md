@@ -21,16 +21,19 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Approvals end to end: queue, resolve through the API, policy re-checked at execution, result relayed to the customer, safe across restarts
 - [x] Durable follow-up scheduler with `FOR UPDATE SKIP LOCKED` claiming; fires exactly once across restarts and concurrent workers
 - [x] Identity verification: email and order postal code against stored data, three-attempt lockout, available to both agents
-- [x] Fault injection for every write tool and the payment gateway, with idempotency tests
+- [x] OpenTelemetry spans for each turn, model call, tool call, policy decision and execution, with token, latency and cost totals per turn; console or OTLP export (Jaeger, Tempo, LangSmith)
+- [x] Fault injection for every write tool and the payment gateway (`payments.refund`), wired into the runtime so scenarios can target either, with idempotency tests
 
 ### API and console
 - [x] FastAPI app implementing every route in `docs/contracts/api.md`, including rule-level policy diffs; HMAC-signed demo tokens
 - [x] Operator console: chat with decision cards, replay timeline, approvals queue, policy list and diff view, eval dashboard, landing page; live and mock modes
+- [x] Model usage in the console: calls, latency, tokens and cost per conversation and in total, from the API
 - [x] Console shows verification, approval results and follow-ups; Vitest coverage and Playwright smoke tests at 375 and 1440 px
 - [x] Mobile Lighthouse performance 97 on the landing page
+- [x] Dockerfiles for the API and console; one `docker compose up` runs migrations, seeds an empty database and starts the API, worker and console
 
 ### Evaluation
-- [x] Scenario schema, JSON Schema export and validator; 155 scenarios across 11 categories; 25-scenario regression suite
+- [x] Scenario schema, JSON Schema export and validator; 157 scenarios across 11 categories; 25-scenario regression suite
 - [x] Eval runner: isolated schema per trial, LLM user simulator, independent audit, final-state judge, pass^k, resumable parallel runs, cost budget
 - [x] Infrastructure errors counted separately and retried on resume
 - [x] Report comparison and policy-regression gate CLIs
@@ -47,12 +50,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ### Agent quality
 - [ ] Tune prompts from eval failures (no scenario edits), with before and after regression numbers. Known issue: the model sometimes fills in verification details itself instead of asking the customer
-- [ ] Wire `FaultInjectingPayments` into the runtime factory so scenario files can target `payments.refund`
 
 ### Operations
-- [ ] OpenTelemetry and LangSmith tracing; cost per conversation in events
-- [ ] Latency and cost panels in the console from live data
-- [ ] Dockerfiles for the API and console, and a full `docker compose up` from a fresh clone
 - [ ] Hosted deployment with authentication
 - [ ] Branch protection on `main` and `dev`
 

@@ -20,11 +20,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from psa.api import models as m
 from psa.api.auth import Settings, issue, verify
 from psa.clock import Clock
-from psa.domain import EvalRunReport, EventType, SystemUnderTest
+from psa.domain import EvalRunReport, Event, EventType, SystemUnderTest
 from psa.policy import PolicyRegistry
 from psa.runtime.ports import ApprovalResolution, RuntimeConfig, RuntimeFactory, SessionStart
 from psa.store import CommerceRepo, EventLog
 from psa.store.models import ApprovalRow, ApprovalStatus, ConversationRow
+from psa.usage import model_usage
+
+
+def usage(events: list[Event]) -> m.Usage:
+    totals = model_usage(events)
+    return m.Usage(
+        model_calls=totals.model_calls,
+        input_tokens=totals.input_tokens,
+        output_tokens=totals.output_tokens,
+        model_latency_ms=totals.latency_ms,
+        cost_usd=totals.cost_usd,
+    )
 
 
 def create_app(
@@ -201,6 +213,7 @@ def create_app(
                             and e.payload.get("decision", {}).get("outcome") != "ALLOW"
                             for e in events
                         ),
+                        usage=usage(events),
                     )
                 )
         next_cursor = None

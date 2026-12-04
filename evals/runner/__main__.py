@@ -19,6 +19,7 @@ from evals.validate import validate_paths
 from psa.domain import SystemUnderTest
 from psa.runtime.ports import RuntimeFactory, UserSimulator
 from psa.store import database_url
+from psa.tracing import configure_tracing
 
 
 def factories(runtime: str) -> tuple[RuntimeFactory, Callable[[], UserSimulator]]:
@@ -76,6 +77,7 @@ def main() -> None:
         scenarios = [known[i] for i in ids]
     run_id = args.run_id or datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S_%f")
     agent_model, simulator_model = model_labels(args.runtime)
+    configure_tracing("psa-evals")
     runtime_factory, simulator_factory = factories(args.runtime)
     report = run_suite(
         scenarios,
