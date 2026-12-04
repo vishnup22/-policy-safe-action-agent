@@ -105,6 +105,13 @@ cd web && pnpm dev                                     # console  http://localho
 
 For live mode, set `NEXT_PUBLIC_API_MODE=live` in `web/.env.local` and make sure `WEB_ORIGIN` (default `http://localhost:3000`) matches the console's address.
 
+### Everything in Docker
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env up --build
+```
+
+This starts Postgres, runs migrations, loads the seed world (only into an empty database), then starts the API on port 8000, the follow-up worker and the console in live mode on port 3000. Containers read `.env`, except `DATABASE_URL`, which points at the `db` service. Models are reached at `http://host.docker.internal:11434` (Ollama on the host) unless `LLM_BASE_URL` and `SIM_LLM_BASE_URL` are set; a `localhost` URL won't work from inside a container. `PSA_API_PORT` and `PSA_WEB_PORT` change the published ports. Stop with `docker compose -f infra/docker-compose.yml down`.
+
 ## 8. Everyday commands
 ```bash
 # Quality

@@ -45,7 +45,7 @@ evals/
   reports/       generated results (gitignored)
 web/             Next.js operator console
 alembic/         migrations
-infra/           docker compose (Postgres)
+infra/           docker compose (Postgres, migrate, API, scheduler, console) and Dockerfiles
 docs/contracts/api.md   HTTP contract between API and web (mirrors src/psa/domain)
 tests/           unit, integration and load tests
 ```
@@ -67,6 +67,7 @@ uv run ruff check . && uv run ruff format --check .   # lint, format
 uv run pyright                                        # types
 uv run pytest                                         # tests (DB tests skip if Postgres is down)
 docker compose -f infra/docker-compose.yml up -d db   # local Postgres on port 5433
+docker compose -f infra/docker-compose.yml --env-file .env up --build   # full stack in Docker
 uv run alembic upgrade head                           # apply migrations to DATABASE_URL
 uv run alembic revision --autogenerate -m "..."       # new migration (review it; a drift test enforces sync)
 uv run python -m psa.policy.check policies/           # validate all policy versions

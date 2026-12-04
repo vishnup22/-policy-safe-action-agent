@@ -1,5 +1,20 @@
 name: psa
 
+x-app: &app
+  build:
+    context: ..
+    dockerfile: infra/api.Dockerfile
+  image: psa-api
+  env_file:
+    - path: ../.env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://psa:psa@db:5432/psa
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
+    SIM_LLM_BASE_URL: ${SIM_LLM_BASE_URL:-http://host.docker.internal:11434}
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
 services:
   db:
     image: postgres:16
@@ -16,6 +31,44 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  migrate:
+    <<: *app
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m psa.seed load --seed 42 --now 2026-11-21T12:00:00Z --if-empty"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "${PSA_API_PORT:-8000}:8000"
+    volumes:
+      - ../evals/reports:/app/evals/reports:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "psa.scheduler"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${PSA_API_PORT:-8000}
+        NEXT_PUBLIC_API_MODE: live
+    ports:
+      - "${PSA_WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
 
 volumes:
   psa-pgdata:
