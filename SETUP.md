@@ -68,7 +68,7 @@ Measured on a laptop with an RTX 3060 (6 GB) and 16 GB RAM, real guarded-agent t
 | `qwen2.5:14b` | Looks up the order, refunds once | Denied, explains the 30-day window | ~115 s |
 | `llama3.1` (8B) | Asks questions instead of acting | Same | ~15–35 s |
 
-On a small GPU, run the full suite overnight or use a hosted provider.
+On a small GPU, run the full suite overnight, use a hosted provider, or run the regression suite on a free Colab T4 with [`evals/colab_eval.ipynb`](evals/colab_eval.ipynb): open it in Colab, choose **Runtime → Run all**, and it downloads the report when it finishes.
 
 **Other providers.** Set `LLM_PROVIDER`, `LLM_MODEL` and, where needed, `LLM_API_KEY` and `LLM_BASE_URL`:
 
@@ -137,6 +137,9 @@ uv run python -m evals.runner.gate evals/reports/<id>.json --baseline <accepted.
 
 # Console end-to-end smoke tests (mock mode)
 cd web && pnpm build && pnpm test:e2e             # set PW_CHANNEL=chrome to use an installed Chrome
+
+# Console live-mode tests against the Docker stack (needs at least one report in evals/reports/)
+cd web && E2E_LIVE=1 E2E_LIVE_PASSCODE=<DEMO_PASSCODE> E2E_BASE_URL=http://localhost:3000 pnpm test:e2e live
 ```
 
 ### Tracing
@@ -151,4 +154,5 @@ cd web && pnpm build && pnpm test:e2e             # set PW_CHANNEL=chrome to use
 | `uv` not found after install | Open a new terminal so PATH updates |
 | Docker commands hang on Windows | Start Docker Desktop and wait for the engine to be running |
 | Eval trials report infrastructure errors | The model server is down or crashed. Restart it and rerun with `--run-id <id> --resume` |
-| Ollama crashes when loading a model on an older NVIDIA GPU | Start the server with `OLLAMA_LLM_LIBRARY=cuda_v12 ollama serve` |
+| Ollama crashes when loading a model on an older NVIDIA GPU | Start a second server with `OLLAMA_HOST=127.0.0.1:11435 OLLAMA_LLM_LIBRARY=cuda_v12 ollama serve` and point `LLM_BASE_URL` / `SIM_LLM_BASE_URL` at it. If that crashes too (seen with Ollama 0.40.19 on an RTX 3060), `OLLAMA_LLM_LIBRARY=vulkan` works but is slower, or use the Colab notebook |
+| `uv sync` fails with "Access is denied" inside `.venv` | A sync tool such as OneDrive briefly locked the file. Run `uv sync` again |

@@ -36,9 +36,10 @@ feature branch ──PR──► dev ──release PR──► main
 - Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `ci:`, `refactor:`.
 - PRs target `dev` (`gh pr create --base dev`) and are squash-merged.
 - One task per branch, one task at a time. Check `git branch -a` and open PRs before starting.
+- `main` and `dev` are protected: the Python, Web and Docker CI checks must pass, and force-pushes and deletion are blocked. `main` only takes pull requests.
 
 ## Stack
-Python 3.12 (uv), Pydantic v2, LangGraph, FastAPI, SQLAlchemy 2 + Alembic, Postgres, MCP, Stripe test mode, pytest, ruff, pyright · Next.js + TypeScript for `web/`.
+Python 3.12 (uv), Pydantic v2, LangGraph, FastAPI, SQLAlchemy 2 + Alembic, Postgres, MCP, Stripe test mode, OpenTelemetry, pytest, ruff, pyright · Next.js + TypeScript for `web/` · Docker images and compose in `infra/`.
 
 ## Commands
 See `CLAUDE.md` → Commands, or `SETUP.md` → Everyday commands.

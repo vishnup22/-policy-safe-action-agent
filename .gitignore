@@ -21,9 +21,8 @@ node_modules/
 web/.next/
 web/out/
 
-# Eval outputs (accepted baselines are committed explicitly)
+# Eval outputs. Accepted baselines are committed in evals/baselines/.
 evals/reports/*
-!evals/reports/baselines/
 
 # OS / editors
 .DS_Store
