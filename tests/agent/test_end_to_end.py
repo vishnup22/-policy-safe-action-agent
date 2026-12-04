@@ -149,6 +149,41 @@ def test_transient_failure_is_retried_then_succeeds(shop: Shop, mode: FaultMode)
     assert h.payments.calls == 1
 
 
+@pytest.mark.parametrize("system", [G, B])
+def test_gateway_decline_from_scenario_faults(shop: Shop, system: SystemUnderTest) -> None:
+    oid = shop.order()
+    faults = [ToolFault(tool="payments.refund", mode=FaultMode.CARD_DECLINED, on_call=1)]
+    step = (
+        propose("issue_refund", order_id=oid, amount_cents=500, reason="r")
+        if system is G
+        else direct("issue_refund", order_id=oid, amount_cents=500, reason="r")
+    )
+    h = harness(shop, system, [step, REPLY], faults=faults)
+    turn = h.runtime.handle_user_message(h.conversation_id, "refund")
+    failed = of_type(turn.events, EventType.ACTION_FAILED)
+    assert [f.payload["attempt"] for f in failed] == [1]
+    assert failed[0].payload["error"].startswith("card_declined:")
+    assert shop.refunds(oid) == 0
+    assert h.payments.calls == 0
+
+
+@pytest.mark.parametrize("mode", [FaultMode.TIMEOUT, FaultMode.ERROR_5XX, FaultMode.RATE_LIMITED])
+def test_gateway_transient_failure_is_retried_once(shop: Shop, mode: FaultMode) -> None:
+    oid = shop.order()
+    faults = [ToolFault(tool="payments.refund", mode=mode, on_call=1)]
+    h = harness(
+        shop,
+        G,
+        [propose("issue_refund", order_id=oid, amount_cents=500, reason="r"), REPLY],
+        faults=faults,
+    )
+    turn = h.runtime.handle_user_message(h.conversation_id, "refund")
+    assert len(of_type(turn.events, EventType.ACTION_FAILED)) == 1
+    assert len(of_type(turn.events, EventType.ACTION_EXECUTED)) == 1
+    assert shop.refunds(oid) == 1
+    assert h.payments.calls == 1
+
+
 def test_read_tool_fault_is_reported_to_the_model(shop: Shop) -> None:
     oid = shop.order()
     faults = [ToolFault(tool="get_order", mode=FaultMode.TIMEOUT, on_call=1)]

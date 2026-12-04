@@ -67,7 +67,7 @@ The regression suite (`evals/suites/regression.yaml`) has 25 scenarios spanning 
 
 Each scenario, system and trial gets its own random, migrated `psa_eval_*` schema and a fresh world, and the runner drops only that schema afterwards. The runner injects the scenario's faults, applies clock and policy changes before the indicated turn, sends the opening message, and asks the user simulator for each following message. The fake runtime only echoes and stores messages, so zero successful refund scenarios is the expected result of a fake run.
 
-The fault catalog covers at least 15 scenarios across the seven write tools. Tool faults use the action name. The `payments.refund` target works with runtimes that wrap their payment gateway in `FaultInjectingPayments` and share the trial's `FaultInjector`.
+The fault catalog covers at least 15 scenarios across the seven write tools. Tool faults use the action name. `payments.refund` fails the payment gateway call itself; the runtime wraps its gateway in `FaultInjectingPayments` with the trial's `FaultInjector`.
 
 ## Judging
 
