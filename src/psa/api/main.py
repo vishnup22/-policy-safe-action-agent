@@ -15,9 +15,11 @@ from psa.api.auth import Settings
 from psa.clock import SystemClock
 from psa.runtime.factory import build_runtime
 from psa.store import make_engine, make_session_factory
+from psa.tracing import configure_tracing
 
 
 def build_app(settings: Settings | None = None, database_url: str | None = None) -> FastAPI:
+    configure_tracing("psa-api")
     return create_app(
         runtime_factory=build_runtime,
         sessions=make_session_factory(make_engine(database_url)),

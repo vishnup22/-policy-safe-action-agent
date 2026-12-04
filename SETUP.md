@@ -39,6 +39,8 @@ cp .env.example .env
 | `SIM_LLM_PROVIDER`, `SIM_LLM_MODEL`, … | `ollama`, `qwen2.5:14b` | Model for the simulated customer in evals |
 | `DATABASE_URL` | `postgresql+psycopg://psa:psa@localhost:5433/psa` | Local Postgres from docker compose |
 | `STRIPE_SECRET_KEY` | `sk_test_…` | Test mode only. The placeholder selects the simulator; a `sk_live_` key aborts startup |
+| `PSA_TRACE_EXPORTER` | *(blank)*, `console`, `otlp` | Optional OpenTelemetry tracing; see §8 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | `http://localhost:4318` | Standard OTLP settings, used when `PSA_TRACE_EXPORTER=otlp` |
 | `LANGSMITH_API_KEY`, `LANGSMITH_TRACING`, `LANGSMITH_PROJECT` | | Optional |
 | `APP_AUTH_SECRET` | 32+ random characters | Signs console session tokens |
 | `DEMO_PASSCODE` | any string | Passcode for the console login |
@@ -136,6 +138,9 @@ uv run python -m evals.runner.gate evals/reports/<id>.json --baseline <accepted.
 # Console end-to-end smoke tests (mock mode)
 cd web && pnpm build && pnpm test:e2e             # set PW_CHANNEL=chrome to use an installed Chrome
 ```
+
+### Tracing
+`PSA_TRACE_EXPORTER=console` prints spans to stdout. `PSA_TRACE_EXPORTER=otlp` sends them over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`: a local Jaeger (`docker run -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one`, then `http://localhost:4318`), an OpenTelemetry collector, or LangSmith (`https://api.smith.langchain.com/otel` with `OTEL_EXPORTER_OTLP_HEADERS=x-api-key=<key>,Langsmith-Project=<project>`). The API, the follow-up worker and the eval runner read these settings. Each turn is one trace: `psa.turn` with `psa.llm.call`, `psa.tool`, `psa.policy.decide` and `psa.execute` spans inside it, and the turn's token, latency and cost totals on the `psa.turn` span.
 
 ## 9. Troubleshooting
 | Symptom | Fix |

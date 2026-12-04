@@ -27,6 +27,7 @@ from psa.store.models import IdempotencyKeyRow, IdempotencyStatus
 from psa.tools.context import ToolContext
 from psa.tools.errors import ToolFailure
 from psa.tools.write_tools import WRITE_TOOLS
+from psa.tracing import tracer
 
 
 class ExecutionStatus(StrEnum):
@@ -89,6 +90,18 @@ class Executor:
             self.breaker = CircuitBreaker(self.clock)
 
     def execute(
+        self, intent: ActionIntent, *, ctx: ToolContext, log: EventLog, policy_version: str
+    ) -> ExecutionResult:
+        with tracer.start_as_current_span(
+            "psa.execute", attributes={"psa.action": intent.action.value}
+        ) as span:
+            outcome = self._execute(intent, ctx=ctx, log=log, policy_version=policy_version)
+            span.set_attributes(
+                {"psa.execution.status": outcome.status.value, "psa.attempts": outcome.attempts}
+            )
+            return outcome
+
+    def _execute(
         self, intent: ActionIntent, *, ctx: ToolContext, log: EventLog, policy_version: str
     ) -> ExecutionResult:
         db = ctx.db

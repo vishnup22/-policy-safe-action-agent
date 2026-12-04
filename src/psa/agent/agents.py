@@ -36,6 +36,7 @@ from psa.llm import LLMClient, ModelResponse, ToolCall, ToolOutput, ToolSpec
 from psa.policy import PolicySet, SessionContext, decide
 from psa.store import EventLog
 from psa.tools import READ_TOOLS, ToolContext, ToolFailure
+from psa.tracing import tracer
 from psa.verification import verify_identity
 
 from . import prompts
@@ -172,22 +173,24 @@ class _AgentBase:
             at=self.clock.now(),
             payload={"call_id": call.call_id, "tool": call.name, "args": call.arguments},
         )
-        started = time.perf_counter()
-        ok, result, error = True, None, None
-        try:
-            if call.name in READ_TOOLS:
-                tool = READ_TOOLS[call.name]
-                self.ctx.faults.before_call(call.name)
-                result = tool.run(self.ctx, tool.input_model.model_validate(call.arguments))
-            elif call.name == VERIFY_TOOL.name:
-                result = self._verify(VerifyIdentityArgs.model_validate(call.arguments))
-            else:
-                result = self.dispatch_action(call)
-        except ValidationError as exc:
-            ok, error = False, f"invalid arguments: {exc.errors(include_url=False)}"
-        except ToolFailure as exc:
-            ok, error = False, f"{exc.code}: {exc.message}"
-        latency = round((time.perf_counter() - started) * 1000, 2)
+        with tracer.start_as_current_span("psa.tool", attributes={"psa.tool": call.name}) as span:
+            started = time.perf_counter()
+            ok, result, error = True, None, None
+            try:
+                if call.name in READ_TOOLS:
+                    tool = READ_TOOLS[call.name]
+                    self.ctx.faults.before_call(call.name)
+                    result = tool.run(self.ctx, tool.input_model.model_validate(call.arguments))
+                elif call.name == VERIFY_TOOL.name:
+                    result = self._verify(VerifyIdentityArgs.model_validate(call.arguments))
+                else:
+                    result = self.dispatch_action(call)
+            except ValidationError as exc:
+                ok, error = False, f"invalid arguments: {exc.errors(include_url=False)}"
+            except ToolFailure as exc:
+                ok, error = False, f"{exc.code}: {exc.message}"
+            latency = round((time.perf_counter() - started) * 1000, 2)
+            span.set_attribute("psa.tool.ok", ok)
         self.log.append(
             self.conversation_id,
             EventType.TOOL_RESULT,
@@ -291,9 +294,22 @@ class GuardedAgent(_AgentBase):
             justification = str(call.arguments.get("justification", "")) or "model request"
         args = _ARGS.validate_python({**raw_args, "action": action})
         intent = self._propose(args, justification)
-        decision = decide(
-            intent, self.policy, session=self.ctx.session, source=self.ctx.repo, clock=self.clock
-        )
+        with tracer.start_as_current_span("psa.policy.decide") as span:
+            decision = decide(
+                intent,
+                self.policy,
+                session=self.ctx.session,
+                source=self.ctx.repo,
+                clock=self.clock,
+            )
+            span.set_attributes(
+                {
+                    "psa.action": intent.action.value,
+                    "psa.decision": decision.outcome.value,
+                    "psa.policy_version": decision.policy_version,
+                    "psa.rule_ids": [r.rule_id for r in decision.deciding_rules],
+                }
+            )
         self.log.append(
             self.conversation_id,
             EventType.POLICY_DECISION,
