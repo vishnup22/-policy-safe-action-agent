@@ -81,6 +81,18 @@ describe("MockClient", () => {
     expect(byId.conv_l4mp9q2w.status).toBe("awaiting_approval");
   });
 
+  it("mock summaries sum the model calls in each conversation", async () => {
+    const api = fast();
+    const { items } = await api.listConversations();
+    for (const c of items) {
+      const { events } = await api.getEvents(c.conversation_id);
+      const calls = events.filter((e) => e.type === "model_call");
+      expect(c.usage.model_calls).toBe(calls.length);
+      expect(c.usage.input_tokens).toBe(calls.reduce((n, e) => n + (e.type === "model_call" ? e.payload.input_tokens : 0), 0));
+    }
+    expect(items.some((c) => c.usage.model_calls > 0 && c.usage.cost_usd > 0)).toBe(true);
+  });
+
   it("404s on unknown resources", async () => {
     const api = fast();
     await expect(api.getEvents("conv_missing")).rejects.toBeInstanceOf(ApiError);

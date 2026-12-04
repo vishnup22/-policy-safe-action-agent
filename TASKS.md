@@ -27,6 +27,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 ### API and console
 - [x] FastAPI app implementing every route in `docs/contracts/api.md`, including rule-level policy diffs; HMAC-signed demo tokens
 - [x] Operator console: chat with decision cards, replay timeline, approvals queue, policy list and diff view, eval dashboard, landing page; live and mock modes
+- [x] Model usage in the console: calls, latency, tokens and cost per conversation and in total, from the API
 - [x] Console shows verification, approval results and follow-ups; Vitest coverage and Playwright smoke tests at 375 and 1440 px
 - [x] Mobile Lighthouse performance 97 on the landing page
 - [x] Dockerfiles for the API and console; one `docker compose up` runs migrations, seeds an empty database and starts the API, worker and console
@@ -51,7 +52,6 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Tune prompts from eval failures (no scenario edits), with before and after regression numbers. Known issue: the model sometimes fills in verification details itself instead of asking the customer
 
 ### Operations
-- [ ] Latency and cost panels in the console from live data
 - [ ] Hosted deployment with authentication
 - [ ] Branch protection on `main` and `dev`
 

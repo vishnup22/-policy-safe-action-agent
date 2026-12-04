@@ -25,6 +25,7 @@ import type {
   ResolveApprovalRequest,
 } from "./types";
 import { DEFAULT_MOCK_PASSCODE } from "./config";
+import { usageFromEvents } from "@/lib/usage";
 
 export { DEFAULT_MOCK_PASSCODE };
 
@@ -304,5 +305,6 @@ export function summarize(c: MockConversation): ConversationSummary {
           e.type === "policy_decision" &&
           (e.payload.decision.outcome === "DENY" || e.payload.decision.outcome === "REQUIRE_VERIFICATION"),
       ).length + rejected,
+    usage: usageFromEvents(ev),
   };
 }

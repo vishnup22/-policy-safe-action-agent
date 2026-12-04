@@ -25,6 +25,7 @@ export type Health = z.infer<typeof s.HealthSchema>;
 export type CreateConversationRequest = z.infer<typeof s.CreateConversationRequestSchema>;
 export type CreateConversationResponse = z.infer<typeof s.CreateConversationResponseSchema>;
 export type ConversationSummary = z.infer<typeof s.ConversationSummarySchema>;
+export type Usage = z.infer<typeof s.UsageSchema>;
 export type ConversationList = z.infer<typeof s.ConversationListSchema>;
 export type SendMessageResponse = z.infer<typeof s.SendMessageResponseSchema>;
 export type ConversationEvents = z.infer<typeof s.ConversationEventsSchema>;
