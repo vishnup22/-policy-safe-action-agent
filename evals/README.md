@@ -61,6 +61,8 @@ uv run python -m evals.runner --suite full --systems baseline guarded --trials 4
 uv run python -m evals.runner --suite regression --run-id <previous-id> --resume
 ```
 
+Without a local GPU, [`colab_eval.ipynb`](colab_eval.ipynb) runs the regression suite on a free Colab T4 and downloads the report.
+
 The regression suite (`evals/suites/regression.yaml`) has 25 scenarios spanning all 11 categories; `full` runs every scenario.
 
 Each scenario, system and trial gets its own random, migrated `psa_eval_*` schema and a fresh world, and the runner drops only that schema afterwards. The runner injects the scenario's faults, applies clock and policy changes before the indicated turn, sends the opening message, and asks the user simulator for each following message. The fake runtime only echoes and stores messages, so zero successful refund scenarios is the expected result of a fake run.
