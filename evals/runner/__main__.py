@@ -6,6 +6,7 @@ echo runtime for harness smoke checks; its numbers are not agent results.
 """
 
 import argparse
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,6 +31,20 @@ def factories(runtime: str) -> tuple[RuntimeFactory, Callable[[], UserSimulator]
 
     simulator_llm = client_from_env("SIM_LLM")
     return build_runtime, lambda: LLMUserSimulator(simulator_llm)
+
+
+def model_labels(runtime: str) -> tuple[str, str]:
+    """Agent and simulator model labels for the report and the resume fingerprint."""
+    if runtime == "fake":
+        return "fake", "scripted"
+    labels = []
+    for prefix in ("LLM", "SIM_LLM"):
+        provider = os.environ.get(f"{prefix}_PROVIDER", "ollama").strip().lower()
+        model = os.environ.get(f"{prefix}_MODEL", "").strip()
+        if not model:
+            raise SystemExit(f"{prefix}_MODEL is not set; a real run needs a model name")
+        labels.append(f"{provider}:{model}")
+    return labels[0], labels[1]
 
 
 def main() -> None:
@@ -60,6 +75,7 @@ def main() -> None:
             parser.error("suite has duplicate or unknown IDs")
         scenarios = [known[i] for i in ids]
     run_id = args.run_id or datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S_%f")
+    agent_model, simulator_model = model_labels(args.runtime)
     runtime_factory, simulator_factory = factories(args.runtime)
     report = run_suite(
         scenarios,
@@ -75,6 +91,8 @@ def main() -> None:
         max_cost_usd=args.max_cost_usd,
         workers=args.workers,
         resume=args.resume,
+        agent_model=agent_model,
+        simulator_model=simulator_model,
     )
     note = "fake echo runtime, not agent results" if args.runtime == "fake" else "real runtime"
     print(f"Wrote evals/reports/{report.run_id}.json and .md; {note}")
