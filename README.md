@@ -58,7 +58,7 @@ Version `2026.11.21-2` is identical except for a 14-day window. It's used to sho
 
 - **Policy engine**: pure and deterministic, fails closed on missing facts, with boundary tests on both sides of every threshold and a golden decision snapshot.
 - **Two agents, one tool surface**: guarded and baseline agents see the same tool names. Under the guarded agent every action tool only creates a proposal.
-- **Idempotent executor**: one idempotency key per intent, bounded retries for timeouts, 5xx errors and rate limits, no retry on card declines, and a per-tool circuit breaker.
+- **Idempotent executor**: one idempotency key per intent, bounded retries for timeouts, 5xx errors and rate limits, no retry on card declines, and a per-tool circuit breaker. Fault injection for every write tool and the payment gateway drives the tool-failure scenarios.
 - **Approvals**: high-value refunds and large store credits wait for an operator. Policy is checked again at execution time, and the result is relayed to the customer.
 - **Identity verification**: email plus the order's shipping postal code, checked against stored data, with a lockout after three failed attempts.
 - **Durable follow-ups**: "I'll check back in two days" is stored in Postgres and fired by a worker that survives restarts and works with a simulated clock.
@@ -66,6 +66,8 @@ Version `2026.11.21-2` is identical except for a 14-day window. It's used to sho
 - **Policy diffs**: rule-level diff between policy versions in the API and the console.
 - **Operator console**: chat with inline decision cards, replay timeline, approvals queue, policy diff view and eval dashboard. It runs against the live API or fully offline in mock mode.
 - **Model-agnostic**: Ollama (default), any OpenAI-compatible server, hosted free tiers or Anthropic, chosen by configuration.
+- **Observability**: OpenTelemetry spans for every turn, model call, tool call, policy decision and execution, exported to the console or over OTLP (Jaeger, an OpenTelemetry collector, LangSmith). Model calls, tokens, latency and cost are summed per conversation in the API and shown in the console.
+- **One-command stack**: `docker compose up` starts Postgres, runs migrations and seeds an empty database, then starts the API, the follow-up worker and the console.
 
 ## Evaluation
 
@@ -84,6 +86,8 @@ Each trial loads a fresh synthetic world into its own database schema. An LLM-si
 | Latency and cost | Per agent turn and per resolved conversation |
 
 `evals/runner/gate.py` compares a report against an accepted baseline and fails when a change introduces an unauthorized action, flips a passing guarded scenario to failing, or drops task success by more than 5 points.
+
+**Results:** the first real-model run of the regression suite is still to come. Its numbers will be published here and in the console. Without a local GPU, [`evals/colab_eval.ipynb`](evals/colab_eval.ipynb) runs the suite on a free Colab T4.
 
 ## Quick start
 
@@ -141,7 +145,7 @@ uv run python -m evals.runner.gate evals/reports/<run_id>.json --baseline <accep
 
 Reports are written to `evals/reports/`. `--baseline` defaults to `evals/baselines/regression.json`, the accepted run, once one is committed.
 
-CI runs lint, type checks and the Python tests against a Postgres service, plus the web lint, tests and build, on every pull request.
+CI runs lint, type checks and the Python tests against a Postgres service, the web lint, tests and build, and a build of both Docker images on every pull request. `main` and `dev` require all three checks to pass.
 
 ## Repository layout
 
@@ -159,8 +163,10 @@ src/psa/
   runtime/       runtime ports, factory, scripted demo
   seed/          deterministic synthetic world and fixture builders
   api/           FastAPI app
+  tracing.py     OpenTelemetry setup
+  usage.py       model usage totals from the event log
 policies/        versioned policy sets
-evals/           scenarios, suites, runner, simulator, metrics, reports
+evals/           scenarios, suites, runner, simulator, metrics, reports, Colab notebook
 web/             Next.js operator console
 alembic/         database migrations
 infra/           docker compose and Dockerfiles
@@ -173,6 +179,7 @@ tests/           unit, integration and load tests
 - [SETUP.md](SETUP.md): environment, configuration and model providers
 - [project_description.md](project_description.md): design, invariants and evaluation method
 - [docs/contracts/api.md](docs/contracts/api.md): HTTP API contract
+- [docs/deployment.md](docs/deployment.md): hosting the console and the full stack
 - [evals/README.md](evals/README.md): scenario format and how the runner judges trials
 - [web/README.md](web/README.md): the operator console
 - [CONTRIBUTING.md](CONTRIBUTING.md): branching, commits and pull requests

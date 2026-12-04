@@ -30,7 +30,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Model usage in the console: calls, latency, tokens and cost per conversation and in total, from the API
 - [x] Console shows verification, approval results and follow-ups; Vitest coverage and Playwright smoke tests at 375 and 1440 px
 - [x] Landing page Lighthouse performance: mobile 86–94 (four local runs, simulated mobile throttling), desktop 99–100. Phones get a still aurora, and the mono font loads only where it is used
-- [x] Dockerfiles for the API and console; one `docker compose up` runs migrations, seeds an empty database and starts the API, worker and console
+- [x] Dockerfiles for the API and console; one `docker compose up` runs migrations, seeds an empty database and starts the API, worker and console. CI builds both images; the console image is a standalone Next server (about 390 MB)
+- [x] Live-mode Playwright suite passes against the Docker stack, including the policy diff view
 
 ### Evaluation
 - [x] Scenario schema, JSON Schema export and validator; 157 scenarios across 11 categories; 25-scenario regression suite
@@ -38,6 +39,11 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Infrastructure errors counted separately and retried on resume
 - [x] Report comparison and policy-regression gate CLIs
 - [x] Opt-in load test: concurrent conversations, event-sequence integrity, approval race (one 200, one 409), p95 latency
+- [x] Colab notebook that runs the regression suite on a free T4 (`evals/colab_eval.ipynb`); reports record the agent and simulator models
+
+### Operations
+- [x] Branch protection on `main` and `dev`: Python, Web and Docker checks required; no force-pushes or deletion; `main` takes pull requests only
+- [x] Deployment guide (`docs/deployment.md`)
 
 ## Next
 
@@ -52,8 +58,8 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Tune prompts from eval failures (no scenario edits), with before and after regression numbers. Known issue: the model sometimes fills in verification details itself instead of asking the customer
 
 ### Operations
-- [ ] Hosted deployment with authentication
-- [ ] Branch protection on `main` and `dev`
+- [ ] Public demo of the console in mock mode (Vercel)
+- [ ] Hosted live deployment with authentication: managed Postgres, the API image and a hosted model (steps in `docs/deployment.md`)
 
 ### Documentation
 - [ ] Failure analysis (`docs/failure-analysis.md`): what still fails and why

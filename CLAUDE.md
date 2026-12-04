@@ -36,6 +36,8 @@ src/psa/
   runtime/       runtime ports, factory, scripted demo
   seed/          deterministic synthetic world generator, fixture builders, loader
   api/           FastAPI app: chat, approvals, policies, replay, reports, auth
+  tracing.py     OpenTelemetry setup (PSA_TRACE_EXPORTER); spans use only the OTel API
+  usage.py       model usage totals summed from MODEL_CALL events
 policies/        versioned YAML policy sets
 evals/
   scenarios/     one YAML per scenario (seed state, persona, faults, expected state, forbidden actions)
@@ -43,6 +45,8 @@ evals/
   simulator/     LLM user simulator
   runner/        scenario runner, judge, audit, compare and gate CLIs
   reports/       generated results (gitignored)
+  baselines/     accepted baseline reports for the regression gate (committed)
+  colab_eval.ipynb  regression suite on a free Colab T4
 web/             Next.js operator console
 alembic/         migrations
 infra/           docker compose (Postgres, migrate, API, scheduler, console) and Dockerfiles
@@ -77,6 +81,7 @@ uv run python -m psa.tools.mcp_server                 # MCP server: read tools +
 RUN_LIVE_LLM=1 uv run pytest -m llm                   # live LLM smoke tests (uses the configured provider)
 uv run python -m psa.seed load --seed 42 --now 2026-11-21T12:00:00Z   # seed the world into DATABASE_URL
 uv run uvicorn psa.api.main:app --port 8000           # API on the real runtime (needs DEMO_PASSCODE, APP_AUTH_SECRET)
+PSA_TRACE_EXPORTER=console uv run uvicorn psa.api.main:app   # same, printing OpenTelemetry spans
 uv run python -m psa.scheduler [--once]               # durable follow-up worker
 uv run python -m evals.validate evals/scenarios       # validate scenarios
 uv run python -m evals.runner --suite regression      # real runtime + LLM simulator (calls models)
@@ -113,6 +118,7 @@ feature branch ──PR──► dev ──release PR──► main
 - Release: `gh pr create --base main --head dev --title "release: <milestone>"`, merged with a merge commit, when CI is green.
 - Before starting work, run `git status` and `git branch`. Never start a task on `dev` or `main`.
 - Never force-push to `dev` or `main`. Never rewrite pushed history on shared branches.
+- `main` and `dev` are protected: the Python, Web and Docker CI checks must pass, and force-pushes and deletion are blocked. `main` only takes pull requests.
 - Work on one task at a time: finish and merge a branch before starting the next.
 
 ## Definition of done
