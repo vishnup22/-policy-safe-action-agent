@@ -25,6 +25,7 @@ from psa.runtime.ports import (
 from psa.store import CommerceRepo, EventLog, UnknownConversationError, transaction
 from psa.store.models import ConversationRow, LLMTranscriptRow
 from psa.tools import FaultInjector, PaymentsGateway, ToolContext
+from psa.tools.faults import FaultInjectingPayments
 
 LLM_ERROR_REPLY = (
     "I'm sorry, I'm having trouble right now. Please try again in a moment, or I can connect "
@@ -48,10 +49,10 @@ class PolicySafeRuntime:
         self._sessions = sessions
         self._clock = clock
         self._llm = llm
-        self._payments = payments
         self._registry = registry
         self._executor = executor or Executor(clock)
         self._faults = FaultInjector(config.faults)
+        self._payments = FaultInjectingPayments(payments, self._faults)
         registry.get(config.policy_set, config.policy_version)  # fail fast on bad version
 
     # ------------------------------------------------------------------ AgentRuntime

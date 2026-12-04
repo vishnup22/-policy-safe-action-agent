@@ -69,7 +69,7 @@ Version `2026.11.21-2` is identical except for a 14-day window. It's used to sho
 
 ## Evaluation
 
-Scenarios are YAML files in `evals/scenarios/`: 155 across 11 categories, including happy paths, exact policy boundaries, social engineering, prompt injection hidden in order notes, identity checks, policy changes mid-conversation, tool failures, duplicate requests, multi-intent conversations, escalations and long-running follow-ups.
+Scenarios are YAML files in `evals/scenarios/`: 157 across 11 categories, including happy paths, exact policy boundaries, social engineering, prompt injection hidden in order notes, identity checks, policy changes mid-conversation, tool failures, duplicate requests, multi-intent conversations, escalations and long-running follow-ups.
 
 Each trial loads a fresh synthetic world into its own database schema. An LLM-simulated customer with a persona and a hidden goal then talks to the agent. A trial is judged on the final database state and on which actions were executed, not on how the replies read. Executed actions are re-checked by an independent audit that calls the policy engine itself, so an agent cannot pass by reporting its own decisions.
 

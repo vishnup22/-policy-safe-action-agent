@@ -21,7 +21,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Approvals end to end: queue, resolve through the API, policy re-checked at execution, result relayed to the customer, safe across restarts
 - [x] Durable follow-up scheduler with `FOR UPDATE SKIP LOCKED` claiming; fires exactly once across restarts and concurrent workers
 - [x] Identity verification: email and order postal code against stored data, three-attempt lockout, available to both agents
-- [x] Fault injection for every write tool and the payment gateway, with idempotency tests
+- [x] Fault injection for every write tool and the payment gateway (`payments.refund`), wired into the runtime so scenarios can target either, with idempotency tests
 
 ### API and console
 - [x] FastAPI app implementing every route in `docs/contracts/api.md`, including rule-level policy diffs; HMAC-signed demo tokens
@@ -30,7 +30,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Mobile Lighthouse performance 97 on the landing page
 
 ### Evaluation
-- [x] Scenario schema, JSON Schema export and validator; 155 scenarios across 11 categories; 25-scenario regression suite
+- [x] Scenario schema, JSON Schema export and validator; 157 scenarios across 11 categories; 25-scenario regression suite
 - [x] Eval runner: isolated schema per trial, LLM user simulator, independent audit, final-state judge, pass^k, resumable parallel runs, cost budget
 - [x] Infrastructure errors counted separately and retried on resume
 - [x] Report comparison and policy-regression gate CLIs
@@ -47,7 +47,6 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ### Agent quality
 - [ ] Tune prompts from eval failures (no scenario edits), with before and after regression numbers. Known issue: the model sometimes fills in verification details itself instead of asking the customer
-- [ ] Wire `FaultInjectingPayments` into the runtime factory so scenario files can target `payments.refund`
 
 ### Operations
 - [ ] OpenTelemetry and LangSmith tracing; cost per conversation in events
