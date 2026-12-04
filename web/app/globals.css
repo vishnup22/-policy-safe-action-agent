@@ -218,3 +218,11 @@
     animation: none !important;
   }
 }
+
+/* Phones get a still aurora: three viewport-sized animated layers cost ~1 s of main-thread time on mid-range CPUs. */
+@media (max-width: 767px) {
+  .aurora-blob {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}
