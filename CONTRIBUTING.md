@@ -67,7 +67,7 @@ Checklist:
 - [ ] `TASKS.md` updated
 
 ## Releases (`dev` → `main`)
-Cut a release at milestones, with green CI.
+Cut a release at milestones, with green CI. Both branches are protected: the Python, Web and Docker checks must pass, force-pushes and deletion are blocked, and `main` only takes pull requests.
 ```bash
 gh pr create --base main --head dev --title "release: <milestone>" --body "<changes + eval summary>"
 gh pr merge --merge

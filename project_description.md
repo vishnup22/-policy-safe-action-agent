@@ -66,6 +66,8 @@ Customer ──► Agent (LLM)
 | API | Chat, events, approvals, policies and policy diffs, eval reports, demo auth | `psa.api` (FastAPI), contract in `docs/contracts/api.md` |
 | Console | Chat, replay, approvals, policy diff, eval dashboard | `web/` (Next.js) |
 | Eval harness | Simulated customers, scenario runner, independent audit, metrics, regression gate | `evals/` |
+| Observability | OpenTelemetry spans per turn, model call, tool call, policy decision and execution; model usage and cost per conversation | `psa.tracing`, `psa.usage` |
+| Deployment | API and console images; compose stack with migrations, seed data, API, worker and console | `infra/` |
 
 ## 5. Policy model
 
