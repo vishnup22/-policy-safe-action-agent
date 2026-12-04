@@ -111,6 +111,13 @@ uv run uvicorn psa.api.main:app --port 8000   # http://localhost:8000/docs
 cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
+Or run the whole stack (Postgres, migrations and seed data, API, follow-up worker and a live-mode console) in Docker:
+
+```bash
+cp .env.example .env    # set DEMO_PASSCODE and APP_AUTH_SECRET
+docker compose -f infra/docker-compose.yml --env-file .env up --build
+```
+
 The console starts in mock mode, which needs no backend. Set `NEXT_PUBLIC_API_MODE=live` in `web/.env.local` to use the API. Real conversations need a model: the default is `qwen2.5:14b` through [Ollama](https://ollama.com) (`ollama pull qwen2.5:14b`). [SETUP.md](SETUP.md) covers other providers.
 
 ## Tests
@@ -156,7 +163,7 @@ policies/        versioned policy sets
 evals/           scenarios, suites, runner, simulator, metrics, reports
 web/             Next.js operator console
 alembic/         database migrations
-infra/           docker compose
+infra/           docker compose and Dockerfiles
 docs/contracts/  HTTP API contract
 tests/           unit, integration and load tests
 ```

@@ -28,6 +28,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Operator console: chat with decision cards, replay timeline, approvals queue, policy list and diff view, eval dashboard, landing page; live and mock modes
 - [x] Console shows verification, approval results and follow-ups; Vitest coverage and Playwright smoke tests at 375 and 1440 px
 - [x] Mobile Lighthouse performance 97 on the landing page
+- [x] Dockerfiles for the API and console; one `docker compose up` runs migrations, seeds an empty database and starts the API, worker and console
 
 ### Evaluation
 - [x] Scenario schema, JSON Schema export and validator; 157 scenarios across 11 categories; 25-scenario regression suite
@@ -51,7 +52,6 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 ### Operations
 - [ ] OpenTelemetry and LangSmith tracing; cost per conversation in events
 - [ ] Latency and cost panels in the console from live data
-- [ ] Dockerfiles for the API and console, and a full `docker compose up` from a fresh clone
 - [ ] Hosted deployment with authentication
 - [ ] Branch protection on `main` and `dev`
 
