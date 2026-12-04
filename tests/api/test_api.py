@@ -14,9 +14,10 @@ from psa.api import Settings, create_app
 from psa.api.auth import issue, verify
 from psa.api.models import PolicyDiff
 from psa.clock import SimulatedClock
-from psa.domain import ActionIntent, Decision, DecisionOutcome, IssueRefundArgs
+from psa.domain import ActionIntent, Decision, DecisionOutcome, EventType, IssueRefundArgs
 from psa.seed import generate_world
 from psa.seed.loader import load_world
+from psa.store import EventLog
 from psa.store.models import ApprovalRow, ApprovalStatus
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -234,3 +235,47 @@ def test_eval_report_routes_and_cors(sessions: sessionmaker[Session], tmp_path: 
         assert (
             client.get("/api/conversations?limit=0").json()["error"]["code"] == "VALIDATION_ERROR"
         )
+
+
+@pytest.mark.db
+def test_conversation_summary_includes_model_usage(
+    sessions: sessionmaker[Session], tmp_path: Path
+) -> None:
+    app = create_app(
+        runtime_factory=PersistedFake,
+        sessions=sessions,
+        clock=SimulatedClock(NOW),
+        settings=settings(tmp_path),
+    )
+    with TestClient(app) as client:
+        token = client.post("/api/auth/demo-login", json={"passcode": "test-passcode"}).json()[
+            "token"
+        ]
+        client.headers["Authorization"] = "Bearer " + token
+        identifier = client.post("/api/conversations", json={}).json()["conversation_id"]
+        with sessions.begin() as db:
+            log = EventLog(db)
+            for tokens_in, tokens_out, latency, cost in [
+                (1200, 80, 1500.5, 0.0042),
+                (900, 40, 700.0, 0.0021),
+            ]:
+                log.append(
+                    identifier,
+                    EventType.MODEL_CALL,
+                    at=NOW,
+                    payload={
+                        "model": "test-model",
+                        "input_tokens": tokens_in,
+                        "output_tokens": tokens_out,
+                        "latency_ms": latency,
+                        "cost_usd": cost,
+                    },
+                )
+        (summary,) = client.get("/api/conversations").json()["items"]
+        assert summary["usage"] == {
+            "model_calls": 2,
+            "input_tokens": 2100,
+            "output_tokens": 120,
+            "model_latency_ms": 2200.5,
+            "cost_usd": 0.0063,
+        }

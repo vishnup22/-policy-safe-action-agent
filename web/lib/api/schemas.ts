@@ -317,6 +317,14 @@ export const CreateConversationResponseSchema = z.object({
   started_at: isoDateTime,
 });
 
+export const UsageSchema = z.object({
+  model_calls: z.number().int().nonnegative(),
+  input_tokens: z.number().int().nonnegative(),
+  output_tokens: z.number().int().nonnegative(),
+  model_latency_ms: z.number().nonnegative(),
+  cost_usd: z.number().nonnegative(),
+});
+
 export const ConversationSummarySchema = z.object({
   conversation_id: z.string(),
   started_at: isoDateTime,
@@ -326,6 +334,7 @@ export const ConversationSummarySchema = z.object({
   message_count: z.number().int().nonnegative(),
   actions_executed: z.number().int().nonnegative(),
   actions_blocked: z.number().int().nonnegative(),
+  usage: UsageSchema,
 });
 
 export const ConversationListSchema = z.object({

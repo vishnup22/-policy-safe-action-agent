@@ -26,6 +26,14 @@ export function formatTime(iso: string): string {
   }).format(new Date(iso));
 }
 
+export function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+export function formatUsd(amount: number): string {
+  return `$${amount.toFixed(4)}`;
+}
+
 export function formatPercent(rate: number, digits = 0): string {
   return `${(rate * 100).toFixed(digits)}%`;
 }

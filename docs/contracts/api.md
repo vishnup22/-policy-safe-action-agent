@@ -43,12 +43,20 @@ Start a conversation. `customer_email` is optional (simulates a logged-in custom
       "status": "active | ended | awaiting_approval",
       "message_count": 8,
       "actions_executed": 1,
-      "actions_blocked": 2
+      "actions_blocked": 2,
+      "usage": {
+        "model_calls": 6,
+        "input_tokens": 14200,
+        "output_tokens": 610,
+        "model_latency_ms": 8400.5,
+        "cost_usd": 0.0
+      }
     }
   ],
   "next_cursor": null
 }
 ```
+`usage` sums the conversation's `model_call` events. `model_latency_ms` is total time spent waiting on the model; `cost_usd` is 0 for local and free models.
 
 ### `POST /api/conversations/{conversation_id}/messages`
 Send a user message; returns the agent reply and every event produced during this turn.
