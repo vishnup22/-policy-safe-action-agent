@@ -23,6 +23,7 @@ dependencies = [
     "langsmith>=0.2",
     "tenacity>=9.0",
     "anthropic>=1.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.28",
 ]
 
 [dependency-groups]

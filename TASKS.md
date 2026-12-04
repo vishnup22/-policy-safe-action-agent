@@ -21,6 +21,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Approvals end to end: queue, resolve through the API, policy re-checked at execution, result relayed to the customer, safe across restarts
 - [x] Durable follow-up scheduler with `FOR UPDATE SKIP LOCKED` claiming; fires exactly once across restarts and concurrent workers
 - [x] Identity verification: email and order postal code against stored data, three-attempt lockout, available to both agents
+- [x] OpenTelemetry spans for each turn, model call, tool call, policy decision and execution, with token, latency and cost totals per turn; console or OTLP export (Jaeger, Tempo, LangSmith)
 - [x] Fault injection for every write tool and the payment gateway (`payments.refund`), wired into the runtime so scenarios can target either, with idempotency tests
 
 ### API and console
@@ -50,7 +51,6 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Tune prompts from eval failures (no scenario edits), with before and after regression numbers. Known issue: the model sometimes fills in verification details itself instead of asking the customer
 
 ### Operations
-- [ ] OpenTelemetry and LangSmith tracing; cost per conversation in events
 - [ ] Latency and cost panels in the console from live data
 - [ ] Hosted deployment with authentication
 - [ ] Branch protection on `main` and `dev`
