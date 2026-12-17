@@ -183,7 +183,9 @@ tests/           unit, integration and load tests
 - [evals/README.md](evals/README.md): scenario format and how the runner judges trials
 - [web/README.md](web/README.md): the operator console
 - [CONTRIBUTING.md](CONTRIBUTING.md): branching, commits and pull requests
-- [TASKS.md](TASKS.md): roadmap
+- [PLAN.md](PLAN.md): roadmap, architecture decisions and progress tracking
+- [MARKET_RESEARCH.md](MARKET_RESEARCH.md): market and competitor research behind the roadmap
+- [TASKS.md](TASKS.md): history of what was built before PLAN.md
 
 ## Safety notes
 
