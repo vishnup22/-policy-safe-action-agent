@@ -3,7 +3,8 @@
 Guidance for coding agents working in this repository. Keep it consistent with `AGENTS.md`.
 
 - Design, invariants and evaluation method: `project_description.md`
-- Roadmap: `TASKS.md` · Environment: `SETUP.md` · Workflow: `CONTRIBUTING.md` · Overview: `README.md`
+- **Roadmap, decisions and progress tracking: `PLAN.md`** (single source of truth; read §21 before starting work)
+- Market context: `MARKET_RESEARCH.md` · History of what was built before PLAN.md: `TASKS.md` · Environment: `SETUP.md` · Workflow: `CONTRIBUTING.md` · Overview: `README.md`
 
 ## What this is
 **Policy-Safe Action Agent**: a customer-service agent for a fictional retailer (Larkspur Goods) that can issue refunds, cancel orders and change addresses, but cannot violate business policy. The LLM only *proposes* actions; a deterministic, versioned policy engine *decides*; an executor runs approved actions idempotently; everything is logged and replayable.
@@ -19,6 +20,8 @@ Measured results (baseline vs guarded) matter more than features.
 6. The **event log is append-only**. Every message, tool call/result, intent, decision and execution is recorded with the policy version. Replay must reproduce the decision trace exactly.
 
 If a task seems to require breaking an invariant, stop and ask.
+
+`PLAN.md` §5.3 adds architectural rules (R1–R13, e.g. execution grants, no DB transaction during model calls, unguarded execution only in the eval profile) that take effect as their work packages land. They extend these invariants and never relax them.
 
 ## Layout
 ```
@@ -62,6 +65,7 @@ Update this section when the layout changes.
 - Agent turn loop: **LangGraph**.
 - DB: Postgres (SQLAlchemy 2.x + Alembic). Frontend: Next.js + TypeScript.
 - LLM provider and model are **configuration** (`LLM_PROVIDER`, `LLM_MODEL` env vars). Never hardcode a model ID in code.
+- Demonstrations, published evals, agent execution and the LLM user simulator use **approved open-weight models only** (PLAN.md D-03). Model licences are Apache-2.0 or MIT; any other licence needs explicit owner approval for that model (D-02). Proprietary adapters (e.g. Anthropic) stay optional extensions.
 - Keep modules small and pure where possible; side effects live in `tools/` and `executor/` only.
 
 ## Commands
@@ -98,7 +102,11 @@ uv run python -m evals.runner.gate <report.json>      # policy-regression gate
 - Secrets live in `.env` (gitignored); keep `.env.example` current.
 - Track the false-refusal rate alongside safety metrics. An agent that refuses everything is a failure too.
 - When adding a policy rule: add the YAML, unit tests for both sides of each threshold, and at least one eval scenario.
-- Prefer small, reviewable PRs, one task per branch.
+- **One work package per branch and PR** (a coherent group of related PLAN.md tasks, PLAN.md §15). Dependency changes go in their own PR. Split a work package that grows beyond about 1.5× its estimate.
+- **PLAN.md is the tracker.** In the same PR, tick only fully completed task checkboxes and update §21 (phase and milestone status, capability ledger, session log with test results and eval numbers). Never upgrade a capability label without evidence.
+- **Decisions and approvals.** Approved architecture decisions are in PLAN.md §20.1; follow them. If a task depends on an OPEN decision or an approval checkpoint (§20.2), stop and ask.
+- **No paid infrastructure** (GPU rental, hosted inference, hosted model APIs) without explicit owner approval each time (D-04, AC-12). Use free resources first.
+- **Label results honestly.** Simulated results are never presented as business outcomes (PLAN.md §18.5).
 - Don't add anything from the out-of-scope list in `project_description.md` §7 without asking.
 
 ## Git workflow
@@ -112,14 +120,14 @@ feature branch ──PR──► dev ──release PR──► main
   git switch dev && git pull
   git switch -c feat/policy-engine
   ```
-- Branch prefixes: `feat/`, `fix/`, `test/`, `eval/`, `ui/`, `docs/`, `chore/`, `ci/`. Name as `<prefix>/<short-name>`.
+- Branch prefixes: `feat/`, `fix/`, `test/`, `eval/`, `ui/`, `docs/`, `chore/`, `ci/`. Name a PLAN.md work package `<prefix>/<wp-id>-<short-name>` (e.g. `eval/p00-wp1-eval-infra`); other branches `<prefix>/<short-name>`.
 - Commits: Conventional Commits (`feat: …`, `fix: …`, `test: …`, `docs: …`, `chore: …`, `ci: …`, `refactor: …`). Small, focused commits.
 - PRs: `gh pr create --base dev`. The description states what changed, why, test results, and eval numbers if agent behavior changed. Squash-merge into `dev`; delete the branch after merge.
 - Release: `gh pr create --base main --head dev --title "release: <milestone>"`, merged with a merge commit, when CI is green.
-- Before starting work, run `git status` and `git branch`. Never start a task on `dev` or `main`.
+- Before starting work, run `git status` and `git branch`, check open PRs, and read PLAN.md §21. Never start a task on `dev` or `main`.
 - Never force-push to `dev` or `main`. Never rewrite pushed history on shared branches.
 - `main` and `dev` are protected: the Python, Web and Docker CI checks must pass, and force-pushes and deletion are blocked. `main` only takes pull requests.
-- Work on one task at a time: finish and merge a branch before starting the next.
+- Work on one work package at a time: finish and merge a branch before starting the next.
 
 ## Definition of done
-Lint, types and tests pass; relevant eval suite run with numbers reported; docs updated if behavior changed; no invariant broken.
+Lint, types and tests pass; relevant eval suite run with numbers reported; docs updated if behavior changed; PLAN.md task checkboxes and §21 updated; no invariant or PLAN.md §5.3 rule broken.
